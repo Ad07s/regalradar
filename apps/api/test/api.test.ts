@@ -1,0 +1,181 @@
+// Integrationstests: echte Hono-App gegen eine In-Memory-PGlite-Datenbank mit fester Uhr.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { erstelleApp } from '../src/app.ts';
+import { migriere, verbinde, type Datenbank } from '../src/db/client.ts';
+import { seed } from '../src/db/seed.ts';
+import { STANDARD_RABATTREGELN } from '../src/domain/mhd.ts';
+import { rabattregel } from '../src/db/schema.ts';
+
+const JETZT = new Date('2026-03-10T10:00:00');
+let datenbank: Datenbank;
+let app: ReturnType<typeof erstelleApp>;
+
+async function anfrage(methode: string, pfad: string, body?: unknown) {
+  const antwort = await app.request(pfad, {
+    method: methode,
+    headers: { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: antwort.status, daten: (await antwort.json()) as any };
+}
+
+const joghurt = {
+  ean: '4000000000017',
+  name: 'Testjoghurt 500 g',
+  kategorie: 'Kühlregal',
+  einkaufspreisCent: 50,
+  verkaufspreisCent: 100,
+  sicherheitsbestand: 2,
+  lieferzeitTage: 2,
+  haltbarkeitTage: 14,
+};
+
+beforeAll(async () => {
+  datenbank = await verbinde('memory');
+  await migriere(datenbank);
+  await datenbank.db.insert(rabattregel).values(STANDARD_RABATTREGELN);
+  app = erstelleApp({ db: datenbank.db, jetzt: () => JETZT });
+});
+
+afterAll(async () => {
+  await datenbank.schliessen();
+});
+
+describe('Artikel und Wareneingang', () => {
+  let artikelId: number;
+
+  it('legt einen Artikel an und verhindert doppelte EANs', async () => {
+    const neu = await anfrage('POST', '/api/artikel', joghurt);
+    expect(neu.status).toBe(201);
+    artikelId = neu.daten.id;
+
+    const doppelt = await anfrage('POST', '/api/artikel', joghurt);
+    expect(doppelt.status).toBe(409);
+    expect(doppelt.daten.fehler).toContain('existiert bereits');
+  });
+
+  it('validiert Eingaben mit verständlicher Fehlermeldung', async () => {
+    const r = await anfrage('POST', '/api/artikel', { ...joghurt, ean: 'abc' });
+    expect(r.status).toBe(400);
+    expect(r.daten.fehler).toContain('ean');
+  });
+
+  it('verlangt für MHD-Artikel ein MHD und lehnt vergangene Daten ab', async () => {
+    expect((await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 5 })).status).toBe(400);
+    const vergangen = await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 5, mhd: '2026-03-01' });
+    expect(vergangen.daten.fehler).toContain('Vergangenheit');
+  });
+
+  it('bucht zwei Chargen ein und zeigt den Bestand', async () => {
+    await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 10, mhd: '2026-03-20' });
+    await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 4, mhd: '2026-03-11' });
+
+    const liste = await anfrage('GET', '/api/artikel');
+    const eintrag = liste.daten.find((a: { id: number }) => a.id === artikelId);
+    expect(eintrag.bestand).toBe(14);
+    expect(eintrag.naechstesMhd).toBe('2026-03-11');
+    expect(eintrag.mhdStatus).toBe('kritisch');
+  });
+
+  it('verkauft nach FEFO – die Charge mit dem früheren MHD zuerst', async () => {
+    const r = await anfrage('POST', '/api/lager/verkauf', { artikelId, menge: 6 });
+    expect(r.status).toBe(201);
+    expect(r.daten.entnahmen.map((e: { menge: number }) => e.menge)).toEqual([4, 2]);
+
+    const detail = await anfrage('GET', `/api/artikel/${artikelId}`);
+    expect(detail.daten.chargen).toHaveLength(1);
+    expect(detail.daten.chargen[0].menge).toBe(8);
+    expect(detail.daten.bewegungen.filter((b: { typ: string }) => b.typ === 'VERKAUF')).toHaveLength(2);
+  });
+
+  it('lehnt Verkäufe ab, die den Bestand übersteigen', async () => {
+    const r = await anfrage('POST', '/api/lager/verkauf', { artikelId, menge: 100 });
+    expect(r.status).toBe(409);
+  });
+
+  it('liefert 404 für unbekannte Artikel', async () => {
+    expect((await anfrage('GET', '/api/artikel/9999')).status).toBe(404);
+  });
+});
+
+describe('MHD-Monitor', () => {
+  it('schlägt Rabatte vor, setzt sie und rechnet sie beim Verkauf ein', async () => {
+    const a = await anfrage('POST', '/api/artikel', { ...joghurt, ean: '4000000000024', name: 'Testmilch' });
+    await anfrage('POST', '/api/lager/wareneingang', { artikelId: a.daten.id, menge: 3, mhd: '2026-03-11' });
+
+    const liste = await anfrage('GET', '/api/mhd?maxTage=2');
+    const eintrag = liste.daten.find((m: { artikelId: number }) => m.artikelId === a.daten.id);
+    expect(eintrag.restTage).toBe(1);
+    expect(eintrag.rabattVorschlag).toBe(50);
+
+    await anfrage('POST', `/api/mhd/chargen/${eintrag.chargeId}/rabatt`, { rabattProzent: 50 });
+    await anfrage('POST', '/api/lager/verkauf', { artikelId: a.daten.id, menge: 1 });
+
+    const dashboard = await anfrage('GET', '/api/dashboard');
+    expect(dashboard.daten.kennzahlen.gerettetCent).toBe(50); // 1 Stück × 50 ct EK
+  });
+
+  it('schreibt eine Charge mit Grund ab', async () => {
+    const liste = await anfrage('GET', '/api/mhd?maxTage=30');
+    const c = liste.daten[0];
+    const r = await anfrage('POST', `/api/mhd/chargen/${c.chargeId}/abschrift`, { menge: 1, grund: 'Beschädigt' });
+    expect(r.status).toBe(200);
+    const zuViel = await anfrage('POST', `/api/mhd/chargen/${c.chargeId}/abschrift`, { menge: 999, grund: 'Beschädigt' });
+    expect(zuViel.status).toBe(400);
+  });
+
+  it('erlaubt jede Tagesgrenze in den Rabattregeln nur einmal', async () => {
+    const r = await anfrage('PUT', '/api/rabattregeln', {
+      regeln: [
+        { maxRestTage: 2, rabattProzent: 30 },
+        { maxRestTage: 2, rabattProzent: 40 },
+      ],
+    });
+    expect(r.status).toBe(400);
+  });
+});
+
+describe('Bestellungen', () => {
+  it('legt eine Bestellung an und bucht die Lieferung als neue Chargen ein', async () => {
+    const liste = await anfrage('GET', '/api/artikel');
+    const artikelId = liste.daten[0].id;
+    const vorher = liste.daten[0].bestand;
+
+    const b = await anfrage('POST', '/api/bestellungen', {
+      positionen: [
+        { artikelId, menge: 5 },
+        { artikelId, menge: 5 },
+      ],
+    });
+    expect(b.status).toBe(201);
+    expect(b.daten.anzahlPositionen).toBe(1); // gleiche Artikel zusammengefasst
+
+    const offen = await anfrage('GET', '/api/artikel');
+    expect(offen.daten[0].offeneMenge).toBe(10);
+
+    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`)).status).toBe(200);
+    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`)).status).toBe(409);
+
+    const nachher = await anfrage('GET', '/api/artikel');
+    expect(nachher.daten[0].bestand).toBe(vorher + 10);
+    expect(nachher.daten[0].offeneMenge).toBe(0);
+  });
+});
+
+describe('Testdaten', () => {
+  it('erzeugen einen stimmigen Datenbestand', async () => {
+    const db2 = await verbinde('memory');
+    await migriere(db2);
+    const info = await seed(db2.db, JETZT);
+    const app2 = erstelleApp({ db: db2.db, jetzt: () => JETZT });
+
+    const artikel = (await (await app2.request('/api/artikel')).json()) as { bestand: number; abc: string }[];
+    expect(artikel).toHaveLength(info.artikel);
+    expect(artikel.every((a) => a.bestand >= 0)).toBe(true);
+    expect(new Set(artikel.map((a) => a.abc))).toEqual(new Set(['A', 'B', 'C']));
+
+    const dashboard = (await (await app2.request('/api/dashboard')).json()) as { kennzahlen: { umsatzCent: number } };
+    expect(dashboard.kennzahlen.umsatzCent).toBeGreaterThan(0);
+    await db2.schliessen();
+  });
+});

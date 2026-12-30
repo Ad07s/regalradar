@@ -1,6 +1,6 @@
 // Datenbankverbindung: PostgreSQL, wenn DATABASE_URL gesetzt ist, sonst PGlite (Postgres als WebAssembly).
 // Siehe docs/decisions/0002-postgres-und-pglite.md
-import { readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { sql } from 'drizzle-orm';
@@ -37,6 +37,7 @@ export async function verbinde(ziel?: 'memory'): Promise<Datenbank> {
   }
 
   const datenordner = ziel === 'memory' ? undefined : fileURLToPath(new URL('../../data/pglite', import.meta.url));
+  if (datenordner) await mkdir(datenordner, { recursive: true });
   const client = new PGlite(datenordner);
   return {
     db: drizzlePglite(client, { schema }) as unknown as Db,
@@ -54,7 +55,7 @@ export async function migriere(datenbank: Datenbank): Promise<string[]> {
     'CREATE TABLE IF NOT EXISTS _migration (name TEXT PRIMARY KEY, ausgefuehrt_am TIMESTAMPTZ NOT NULL DEFAULT now())',
   );
   const erledigt = await datenbank.db.execute(sql`SELECT name FROM _migration`);
-  const namen = new Set(zeilen(erledigt).map((z) => z.name));
+  const namen = new Set(zeilen<{ name: string }>(erledigt).map((z) => z.name));
 
   const dateien = (await readdir(ordner)).filter((d) => d.endsWith('.sql')).sort();
   const neu: string[] = [];

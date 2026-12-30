@@ -1,0 +1,161 @@
+// Hono-App mit allen REST-Routen unter /api.
+// Der exportierte Typ `AppType` wird im Frontend für den typsicheren RPC-Client genutzt (ADR 0003).
+import { zValidator } from '@hono/zod-validator';
+import { Hono } from 'hono';
+import { logger } from 'hono/logger';
+import { z } from 'zod';
+import type { Db } from './db/client.ts';
+import { isoDatum } from './domain/datum.ts';
+import { ladeArtikelDetail, ladeMhdListe, ladeRegeln, ladeUebersicht } from './services/bestand.ts';
+import { ladeBestellungen, ladeBestellvorschlaege, legeBestellungAn, liefereBestellung } from './services/bestellungen.ts';
+import {
+  bucheVerkauf,
+  bucheWareneingang,
+  ersetzeRabattregeln,
+  legeArtikelAn,
+  schreibeAb,
+  schreibeAbgelaufeneAb,
+  setzeRabatt,
+} from './services/buchungen.ts';
+import { ladeDashboard } from './services/dashboard.ts';
+import { FachlicherFehler } from './services/fehler.ts';
+
+export interface AppAbhaengigkeiten {
+  db: Db;
+  /** Uhr – in Tests austauschbar, damit „heute“ fest steht. */
+  jetzt?: () => Date;
+  log?: boolean;
+}
+
+type Env = { Variables: { db: Db; jetzt: Date; heute: string } };
+
+// ---------- Validierung ----------
+
+/** Einheitliche Fehlermeldung, wenn eine Eingabe nicht zum Zod-Schema passt. */
+const validiere = <Ziel extends 'json' | 'param' | 'query', S extends z.ZodType>(ziel: Ziel, schema: S) =>
+  zValidator(ziel, schema, (ergebnis, c) => {
+    if (!ergebnis.success) {
+      const erste = ergebnis.error.issues[0];
+      const feld = erste?.path.join('.');
+      return c.json({ fehler: `Ungültige Eingabe${feld ? ` bei „${feld}“` : ''}: ${erste?.message ?? ''}`.trim() }, 400);
+    }
+  });
+
+const idParam = z.object({ id: z.coerce.number().int().positive() });
+const isoDatumSchema = z.iso.date({ message: 'Datum im Format JJJJ-MM-TT erwartet' });
+const menge = z.number().int().positive().max(100_000);
+
+const artikelSchema = z.object({
+  ean: z.string().regex(/^\d{8,14}$/, 'EAN muss aus 8–14 Ziffern bestehen'),
+  name: z.string().trim().min(2).max(120),
+  kategorie: z.string().trim().min(2).max(60),
+  einkaufspreisCent: z.number().int().nonnegative(),
+  verkaufspreisCent: z.number().int().nonnegative(),
+  sicherheitsbestand: z.number().int().nonnegative().max(10_000),
+  lieferzeitTage: z.number().int().nonnegative().max(60),
+  haltbarkeitTage: z.number().int().positive().max(3650).nullable(),
+});
+
+// ---------- Routen ----------
+
+const artikelRoutes = new Hono<Env>()
+  .get('/', async (c) => c.json(await ladeUebersicht(c.var.db, c.var.heute)))
+  .get('/:id', validiere('param', idParam), async (c) =>
+    c.json(await ladeArtikelDetail(c.var.db, c.req.valid('param').id, c.var.heute)),
+  )
+  .post('/', validiere('json', artikelSchema), async (c) => c.json(await legeArtikelAn(c.var.db, c.req.valid('json')), 201));
+
+const lagerRoutes = new Hono<Env>()
+  .post(
+    '/wareneingang',
+    validiere('json', z.object({ artikelId: z.number().int().positive(), menge, mhd: isoDatumSchema.nullish() })),
+    async (c) => c.json(await bucheWareneingang(c.var.db, c.req.valid('json'), c.var.heute, c.var.jetzt), 201),
+  )
+  .post('/verkauf', validiere('json', z.object({ artikelId: z.number().int().positive(), menge })), async (c) =>
+    c.json({ entnahmen: await bucheVerkauf(c.var.db, c.req.valid('json'), c.var.heute, c.var.jetzt) }, 201),
+  );
+
+const mhdRoutes = new Hono<Env>()
+  .get('/', validiere('query', z.object({ maxTage: z.coerce.number().int().min(0).max(60).default(7) })), async (c) =>
+    c.json(await ladeMhdListe(c.var.db, c.var.heute, c.req.valid('query').maxTage)),
+  )
+  .post(
+    '/chargen/:id/rabatt',
+    validiere('param', idParam),
+    validiere('json', z.object({ rabattProzent: z.number().int().min(0).max(90) })),
+    async (c) => c.json(await setzeRabatt(c.var.db, c.req.valid('param').id, c.req.valid('json').rabattProzent)),
+  )
+  .post(
+    '/chargen/:id/abschrift',
+    validiere('param', idParam),
+    validiere('json', z.object({ menge: menge.optional(), grund: z.string().trim().min(2).max(100) })),
+    async (c) => c.json(await schreibeAb(c.var.db, c.req.valid('param').id, c.req.valid('json'), c.var.jetzt)),
+  )
+  .post('/abgelaufene-abschreiben', async (c) => c.json(await schreibeAbgelaufeneAb(c.var.db, c.var.heute, c.var.jetzt)));
+
+const rabattregelRoutes = new Hono<Env>()
+  .get('/', async (c) => c.json(await ladeRegeln(c.var.db)))
+  .put(
+    '/',
+    validiere(
+      'json',
+      z.object({
+        regeln: z
+          .array(z.object({ maxRestTage: z.number().int().min(0).max(30), rabattProzent: z.number().int().min(1).max(90) }))
+          .max(10),
+      }),
+    ),
+    async (c) => {
+      await ersetzeRabattregeln(c.var.db, c.req.valid('json').regeln);
+      return c.json(await ladeRegeln(c.var.db));
+    },
+  );
+
+const bestellRoutes = new Hono<Env>()
+  .get('/', async (c) => c.json(await ladeBestellungen(c.var.db)))
+  .get('/vorschlaege', async (c) => c.json(await ladeBestellvorschlaege(c.var.db, c.var.heute)))
+  .post(
+    '/',
+    validiere(
+      'json',
+      z.object({ positionen: z.array(z.object({ artikelId: z.number().int().positive(), menge })).min(1).max(200) }),
+    ),
+    async (c) => c.json(await legeBestellungAn(c.var.db, c.req.valid('json').positionen, c.var.jetzt), 201),
+  )
+  .post('/:id/lieferung', validiere('param', idParam), async (c) =>
+    c.json(await liefereBestellung(c.var.db, c.req.valid('param').id, c.var.heute, c.var.jetzt)),
+  );
+
+const routes = new Hono<Env>()
+  .get('/health', (c) => c.json({ status: 'ok' as const }))
+  .get('/dashboard', async (c) => c.json(await ladeDashboard(c.var.db, c.var.heute)))
+  .route('/artikel', artikelRoutes)
+  .route('/lager', lagerRoutes)
+  .route('/mhd', mhdRoutes)
+  .route('/rabattregeln', rabattregelRoutes)
+  .route('/bestellungen', bestellRoutes);
+
+export type AppType = typeof routes;
+
+export function erstelleApp({ db, jetzt = () => new Date(), log = false }: AppAbhaengigkeiten) {
+  const app = new Hono<Env>();
+  if (log) app.use(logger());
+
+  app.use('/api/*', async (c, next) => {
+    const zeitpunkt = jetzt();
+    c.set('db', db);
+    c.set('jetzt', zeitpunkt);
+    c.set('heute', isoDatum(zeitpunkt));
+    await next();
+  });
+
+  app.onError((err, c) => {
+    if (err instanceof FachlicherFehler) return c.json({ fehler: err.message }, err.status);
+    console.error(err);
+    return c.json({ fehler: 'Interner Serverfehler' }, 500);
+  });
+
+  app.route('/api', routes);
+  app.notFound((c) => c.json({ fehler: 'Route nicht gefunden' }, 404));
+  return app;
+}
