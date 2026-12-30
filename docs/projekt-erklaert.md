@@ -28,38 +28,44 @@ Am besten versteht man das Projekt, wenn man **einen** Klick durch alle Schichte
 
 ### Schritt 1 – Der Knopf (Frontend)
 
-`apps/web/src/pages/ArtikelDetailSeite.tsx`, Funktion `BuchungsFormulare`:
+`apps/web/src/pages/ArtikelDetailSeite.tsx`, Funktion `Buchen`:
 
 ```tsx
 const verkauf = useVerkauf();
+const fuehreAus = useAktion();
 // …
-await verkauf.mutateAsync({ artikelId, menge: Number(verkaufMenge) });
+fuehreAus(
+  () => verkauf.mutateAsync({ artikelId: a.id, menge }),
+  () => `${menge} Stück verkauft`,
+);
 ```
+
+`useAktion` (`components/Toast.tsx`) führt eine Buchung aus und zeigt danach entweder den Erfolgstext oder die Fehlermeldung des Servers. So steht das `try/catch` nur an einer einzigen Stelle.
 
 ### Schritt 2 – Die Mutation (Frontend)
 
 `apps/web/src/lib/queries.ts`:
 
 ```ts
-export function useVerkauf() {
-  const neuLaden = useAllesNeuLaden();
-  return useMutation({
-    mutationFn: (json) => abruf(api.lager.verkauf.$post({ json })),
-    onSuccess: neuLaden,
-  });
+function useAenderung(mutationFn) {
+  const queryClient = useQueryClient();
+  return useMutation({ mutationFn, onSuccess: () => queryClient.invalidateQueries() });
 }
+
+export const useVerkauf = () =>
+  useAenderung((json) => abruf(api.lager.verkauf.$post({ json })));
 ```
 
-- `useMutation` kommt von **TanStack Query**. Es kümmert sich um Ladezustand (`isPending`) und Fehler.
+- `useMutation` kommt von **TanStack Query**. Es kümmert sich um den Ladezustand (`isPending`) und Fehler.
 - `api.lager.verkauf.$post(...)` ist der **typsichere Client**. Er weiß, dass es den Pfad `/api/lager/verkauf` gibt und dass er `{ artikelId, menge }` erwartet. Tippfehler → TypeScript-Fehler.
-- `onSuccess: neuLaden` lädt danach alle Daten neu, damit Bestand, Dashboard usw. sofort stimmen.
+- `invalidateQueries()` lädt danach alle Daten neu, damit Bestand, Startseite usw. sofort stimmen.
 
 ### Schritt 3 – Die Route (Backend)
 
 `apps/api/src/app.ts`:
 
 ```ts
-.post('/verkauf', validiere('json', z.object({ artikelId: z.number().int().positive(), menge })), async (c) =>
+.post('/verkauf', validiere('json', z.object({ artikelId: id, menge })), async (c) =>
   c.json({ entnahmen: await bucheVerkauf(c.var.db, c.req.valid('json'), c.var.heute, c.var.jetzt) }, 201),
 )
 ```
@@ -72,9 +78,9 @@ export function useVerkauf() {
 `apps/api/src/services/buchungen.ts`, Funktion `bucheVerkauf`:
 
 1. Artikel laden (404, falls es ihn nicht gibt).
-2. In einer **Transaktion**: alle Chargen des Artikels laden.
+2. In einer **Transaktion**: alle Chargen des Artikels laden und **sperren** (`SELECT … FOR UPDATE`). Verkauft eine zweite Kasse gleichzeitig denselben Artikel, wartet sie hier, bis der erste Verkauf fertig ist, und sieht dann den neuen Bestand.
 3. `planeEntnahme(...)` aus der Fachlogik fragen, aus welchen Chargen verkauft wird.
-4. Für jede Entnahme die Charge verringern (**bedingtes Update**: `WHERE menge >= x`, damit der Bestand nie negativ wird) und eine Zeile in `lagerbewegung` schreiben.
+4. Für jede Entnahme die Charge verringern und eine Zeile in `lagerbewegung` schreiben, mit dem Preis von heute.
 
 Transaktion heißt: Entweder klappt alles, oder nichts wird gespeichert. Ohne Transaktion könnte z. B. die Charge verringert, aber die Bewegung nicht gespeichert werden.
 
@@ -84,7 +90,7 @@ Transaktion heißt: Entweder klappt alles, oder nichts wird gespeichert. Ohne Tr
 
 ### Schritt 6 – Zurück
 
-Der Service gibt die Entnahmen zurück → Route macht JSON daraus → `abruf()` im Frontend prüft den Status → Toast „Verkauf gebucht“ → `onSuccess` lädt die Seite neu.
+Der Service gibt die Entnahmen zurück → Route macht JSON daraus → `abruf()` im Frontend prüft den Status → Meldung „1 Stück verkauft“ → `onSuccess` lädt die Daten neu.
 
 **Das ist die Architektur des ganzen Projekts:** Seite → Query-Hook → API-Client → Route (Validierung) → Service (Datenbank) → Fachlogik (Rechnen). Jede andere Funktion funktioniert genauso.
 
@@ -103,6 +109,15 @@ Jede Änderung wird als `lagerbewegung` gespeichert und nie gelöscht. Daraus be
 
 ### Warum werden Meldebestand und Zielbestand berechnet statt gespeichert?
 Sie hängen vom aktuellen Verbrauch ab. Würde man sie speichern, wären sie nach einer Woche veraltet. → `domain/disposition.ts`, Formeln in `docs/fachlogik.md`
+
+### Warum steht der Preis in jeder Bewegung?
+Die erste Version hat den Umsatz mit dem aktuellen Artikelpreis berechnet. Sobald man Preise ändern kann, wäre das falsch: Eine Erhöhung heute würde den Umsatz vom letzten Monat mit erhöhen. Migration `0002` hält deshalb bei jeder Buchung Einkaufspreis und Erlös fest.
+
+### Was sagt die Prognose?
+`domain/prognose.ts` spielt den Abverkauf durch: Bei 4 Verkäufen am Tag und 3 Verkaufstagen gehen 12 Stück weg, von 20 bleiben also 8 übrig. Nur dafür schlägt die App einen Rabatt vor. Ein Rabatt auf Ware, die sich ohnehin verkauft, wäre verschenkte Marge. → `docs/fachlogik.md` §6
+
+### Was ist eine Migration?
+Eine nummerierte SQL-Datei, die das Datenbankschema ändert. Die Tabelle `_migration` merkt sich, welche schon gelaufen sind. So lässt sich das Schema ändern, ohne Daten zu verlieren. Eine Datei, die schon ausgeliefert ist, ändert man nie mehr – man schreibt eine neue.
 
 ### Was ist PGlite?
 Echtes PostgreSQL, kompiliert zu WebAssembly, läuft im Node-Prozess. Dadurch startet das Projekt ohne Datenbankinstallation. In Produktion (Docker) wird über `DATABASE_URL` ein normales PostgreSQL verwendet – der Code ist derselbe. → `db/client.ts`, ADR 0002
@@ -130,10 +145,16 @@ Das ist **Dependency Injection**. In Tests übergeben wir eine In-Memory-Datenba
 | Datei | Was | Wie |
 |---|---|---|
 | `apps/api/test/domain.test.ts` | Fachlogik | reine Funktionen, kein Setup |
-| `apps/api/test/api.test.ts` | ganze API | echte Hono-App + In-Memory-PGlite, Anfragen mit `app.request()` |
-| `apps/web/src/lib/format.test.ts` | Formatierung | reine Funktionen |
+| `apps/api/test/api.test.ts` | ganze API | echte Hono-App + In-Memory-PGlite |
+| `apps/api/test/robustheit.test.ts` | früher gefundene Fehler | damit sie nicht wiederkommen (Regressionstests) |
+| `apps/api/test/nebenlaeufigkeit.test.ts` | gleichzeitige Buchungen | nur gegen echtes PostgreSQL (`TEST_DATABASE_URL`) |
+| `apps/api/test/migration.test.ts` | Migration alter Daten | startet mit dem Schema von Version 0.1 |
+| `apps/web/src/lib/lib.test.ts` | Formatierung, Barcode, CSV | reine Funktionen |
+| `e2e/ablaeufe.spec.ts` | Arbeitsabläufe | klickt im echten Browser (Playwright) |
+| `e2e/handy.spec.ts` | Handyansicht | nichts darf über den Rand laufen |
+| `e2e/barrierefreiheit.spec.ts` | Kontraste, Beschriftungen | axe, hell und dunkel |
 
-Ausführen: `npm test`. Die GitHub Action (`.github/workflows/ci.yml`) führt bei jedem Push Typprüfung, Tests und Build aus.
+`npm test` führt die schnellen Tests aus, `npm run build && npm run e2e` die Browsertests. Die GitHub Action (`.github/workflows/ci.yml`) macht beides bei jedem Push und prüft dazu Typen, Stil und toten Code.
 
 ---
 
@@ -146,13 +167,19 @@ Monorepo mit React-Frontend und Hono-Backend in TypeScript. Im Backend drei Schi
 Testbarkeit und Verständlichkeit. Die Formeln für Meldebestand oder FEFO kann ich ohne Datenbank testen, und man findet sie an einer Stelle.
 
 **„Was passiert, wenn zwei Kassen gleichzeitig denselben Artikel verkaufen?“**
-Jeder Verkauf läuft in einer Transaktion, und das Update der Charge hat die Bedingung `menge >= x`. Wenn die zweite Buchung die Menge nicht mehr findet, wird sie mit 409 abgelehnt statt den Bestand negativ zu machen.
+Jeder Verkauf läuft in einer Transaktion und sperrt die Chargen des Artikels mit `SELECT … FOR UPDATE`. Die zweite Kasse wartet kurz und rechnet dann mit dem neuen Bestand. Ist nicht mehr genug da, bekommt sie einen Fehler 409. Dafür gibt es einen Test, der acht Verkäufe gleichzeitig auf fünf Stück loslässt: Genau fünf klappen.
+
+**„Haben Sie einen interessanten Fehler gefunden?“**
+Zwei gute Beispiele. Erstens: Ein Doppelklick auf „Lieferung einbuchen“ konnte die Ware doppelt einbuchen. Das fiel in den Tests nicht auf, weil PGlite nur eine Verbindung kennt. Erst Tests gegen echtes PostgreSQL haben es gezeigt. Zweitens: Die Inventur zeigte Zahnpasta zweimal an, weil sie aus zwei Lieferungen stammte. Im Regal kann das niemand unterscheiden. Jetzt wird pro Artikel und MHD gezählt.
+
+**„Warum haben Sie das Diagramm selbst gebaut?“**
+Die Diagrammbibliothek machte mit rund 400 kB fast die Hälfte des JavaScripts aus, gebraucht wurden nur einfache Säulen. Bei Liniendiagrammen, Zoom oder vielen Datenreihen würde ich wieder eine Bibliothek nehmen. → ADR 0004
 
 **„Wie berechnen Sie den Bestellvorschlag?“**
-Bestellpunktverfahren: Meldebestand = Tagesverbrauch × Lieferzeit + Sicherheitsbestand. Ist der verfügbare Bestand (inklusive bereits bestellter Ware) darunter, wird bis zum Zielbestand aufgefüllt. Bei Frischware begrenze ich die Menge auf das, was in der Haltbarkeit verkauft werden kann.
+Bestellpunktverfahren: Meldebestand = Tagesverbrauch × Lieferzeit + Sicherheitsbestand. Erreicht der verfügbare Bestand (inklusive bereits bestellter Ware) diesen Wert, wird bis zum Zielbestand aufgefüllt. Frischware wird öfter und in kleineren Mengen bestellt, und nie mehr, als innerhalb der Haltbarkeit verkauft werden kann.
 
 **„Was würden Sie als Nächstes verbessern?“**
-Authentifizierung mit Rollen, mehrere Filialen, Migrationen mit drizzle-kit generieren statt doppelt pflegen, End-to-End-Tests mit Playwright, Backend für Produktion zu JavaScript kompilieren statt mit tsx zu starten.
+Anmeldung mit Rollen, mehrere Filialen, eine Prognose nach Wochentagen, Migrationen mit drizzle-kit generieren statt doppelt pflegen, das Backend für Produktion zu JavaScript kompilieren statt mit tsx zu starten.
 
 **„Wie haben Sie KI eingesetzt?“**
 → siehe `docs/arbeiten-mit-ki.md`. Wichtig: ehrlich sagen, was die KI gemacht hat, und zeigen, dass ich den Code verstehe und erweitern kann.
@@ -163,9 +190,9 @@ Authentifizierung mit Rollen, mehrere Filialen, Migrationen mit drizzle-kit gene
 
 Jede Übung berührt alle Schichten. Wenn ich sie selbst (mit KI als Hilfe, aber mit eigenem Verständnis) umsetze, kann ich glaubwürdig sagen: „Das habe ich gebaut.“
 
-1. **Storno einer offenen Bestellung** – neuer Endpunkt `DELETE /api/bestellungen/:id` (nur wenn `OFFEN`), Knopf im Frontend, Test.
-2. **Inventur** – Ist-Menge einer Charge erfassen; die Differenz wird als neue Bewegung `KORREKTUR` gebucht (Achtung: SQL-`CHECK` für `typ` erweitern → neue Migration `0002_…sql`).
-3. **Wochentagsfaktor** – Samstags wird mehr verkauft. Den Tagesverbrauch pro Wochentag berechnen und im Bestellvorschlag berücksichtigen.
-4. **CSV-Export** der Bestandsliste.
-5. **Barcode-Scanner** im Wareneingang über die Kamera (Bibliothek z. B. `@zxing/browser`).
+1. **Abschrift zurücknehmen** – ein Knopf „Rückgängig“ für versehentliche Abschriften. Neuer Endpunkt, der die Menge zurückbucht und eine Bewegung `KORREKTUR` schreibt. Als Vorlage dient `services/inventur.ts`.
+2. **Prognose nach Wochentagen** – samstags wird mehr verkauft, sonntags gar nicht. Den Verbrauch pro Wochentag berechnen und in `domain/prognose.ts` berücksichtigen. Zuerst die Tests schreiben!
+3. **Lieferanten** – Tabelle `lieferant`, jeder Artikel gehört zu einem, und aus den Vorschlägen entsteht eine Bestellung pro Lieferant (Migration `0007_…sql`).
+4. **Barcode-Scanner über die Handykamera** im Wareneingang (Bibliothek z. B. `@zxing/browser`).
+5. **Anmeldung** – zwei Rollen; nur die Filialleitung darf bestellen und Regeln ändern.
 6. **Backend nach Spring Boot portieren** – die Fachlogik ist klar getrennt; eine gute Übung für meine Java-Kenntnisse.
