@@ -44,6 +44,26 @@ Die KI hat in einer Sitzung in dieser Reihenfolge gearbeitet:
 - **Tailwind 4** erlaubt `@apply` nur noch auf Utilities – der Build schlug fehl und wurde korrigiert.
 - **Testdaten**: Die erste Simulation erzeugte zu wenige kritische MHD-Fälle für eine sinnvolle Demo. Die Simulation wurde angepasst (Lieferungen mit 55–100 % Restlaufzeit, geschlossene Feiertage).
 
+### 4. Überarbeitung
+Prompt (gekürzt): *„Teste wirklich alles, mach Bugfixes, streiche toten Code raus, optimiere und gestalte es schöner. Bau Erweiterungen ein wie Stornieren und Bestellungen. Mach viele Commits, auch für kleine Fixes.“*
+
+Die KI hat zuerst ihre eigene erste Version geprüft und dabei Fehler gefunden, die alle 44 vorhandenen Tests nicht bemerkt hatten:
+
+| Fehler | Wie er aufgefallen ist |
+|---|---|
+| Lieferung und Abschrift konnten bei gleichzeitigen Klicks doppelt gebucht werden | Tests gegen echtes PostgreSQL statt PGlite |
+| Kaputtes JSON und zu große Zahlen führten zu Serverfehlern | gezielt unsinnige Anfragen geschickt |
+| Umsatz im Dashboard und in der ABC-Analyse wichen voneinander ab (30 gegen 31 Tage) | zwei Summen verglichen, die gleich sein müssen |
+| „Heute“ war auf Servern in anderer Zeitzone nachts falsch | Tests mit verschiedenen Zeitzonen |
+| Eine Preisänderung hätte alte Umsätze verändert | beim Planen von „Artikel bearbeiten“ überlegt, was dann kaputtgeht |
+| Bestellmenge bei Frischware zu hoch | Formel an einem Beispiel nachgerechnet |
+| Offene Bestellungen verschwanden ab der 51. | Grenzfall ausprobiert |
+| Inventur zeigte denselben Artikel mehrfach | Browsertest, der an der falschen Zeile hängen blieb |
+
+Danach kamen die Erweiterungen (Storno, Teillieferung, Inventur, Prognose, Etikettendruck, Auswertung), das neue Design und die Browsertests.
+
+**Lehre daraus:** Grüne Tests beweisen nur, was sie prüfen. Der Auftrag „such Fehler in deiner eigenen Arbeit“ hat mehr gebracht als der Auftrag „schreib Tests dazu“.
+
 ## Was ich daraus gelernt habe
 
 *(Diesen Abschnitt fülle ich selbst aus, nachdem ich den Code durchgearbeitet habe.)*
