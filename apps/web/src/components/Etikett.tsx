@@ -2,7 +2,7 @@
 import { ean13Muster } from '../lib/barcode.ts';
 import { datum, euro } from '../lib/format.ts';
 
-export function Barcode({ ean }: { ean: string }) {
+function Barcode({ ean }: { ean: string }) {
   const muster = ean13Muster(ean);
   if (!muster) return <span className="text-xs tabular-nums">{ean}</span>;
   // Zusammenhängende Striche als ein Rechteck zeichnen

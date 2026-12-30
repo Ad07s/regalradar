@@ -9,7 +9,7 @@ interface Balken {
 }
 
 /** Runde Achsenwerte (1, 2, 2,5 oder 5 × Zehnerpotenz), sodass der größte Wert hineinpasst. */
-export function achsenwerte(max: number, schritte = 4): number[] {
+function achsenwerte(max: number, schritte = 4): number[] {
   if (max <= 0) return [0, 1];
   const roh = max / schritte;
   const potenz = 10 ** Math.floor(Math.log10(roh));
