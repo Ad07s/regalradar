@@ -24,7 +24,7 @@ export const charge = pgTable('charge', {
   rabattProzent: integer('rabatt_prozent').notNull().default(0),
 });
 
-export const bewegungstypen = ['EINGANG', 'VERKAUF', 'ABSCHRIFT'] as const;
+export const bewegungstypen = ['EINGANG', 'VERKAUF', 'ABSCHRIFT', 'KORREKTUR'] as const;
 export type Bewegungstyp = (typeof bewegungstypen)[number];
 
 export const lagerbewegung = pgTable('lagerbewegung', {

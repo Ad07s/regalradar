@@ -29,6 +29,7 @@ import {
 } from './services/buchungen.ts';
 import { ladeDashboard } from './services/dashboard.ts';
 import { FachlicherFehler } from './services/fehler.ts';
+import { bucheInventur, ladeInventurliste } from './services/inventur.ts';
 
 export interface AppAbhaengigkeiten {
   db: Db;
@@ -101,6 +102,22 @@ const lagerRoutes = new Hono<Env>()
   )
   .post('/verkauf', validiere('json', z.object({ artikelId: id, menge })), async (c) =>
     c.json({ entnahmen: await bucheVerkauf(c.var.db, c.req.valid('json'), c.var.heute, c.var.jetzt) }, 201),
+  );
+
+const inventurRoutes = new Hono<Env>()
+  .get('/', async (c) => c.json(await ladeInventurliste(c.var.db)))
+  .post(
+    '/',
+    validiere(
+      'json',
+      z.object({
+        zaehlungen: z
+          .array(z.object({ chargeId: id, erwartet: menge, gezaehlt: menge.or(z.literal(0)) }))
+          .min(1)
+          .max(2000),
+      }),
+    ),
+    async (c) => c.json(await bucheInventur(c.var.db, c.req.valid('json').zaehlungen, c.var.jetzt), 201),
   );
 
 const mhdRoutes = new Hono<Env>()
@@ -192,6 +209,7 @@ const routes = new Hono<Env>()
   .get('/dashboard', async (c) => c.json(await ladeDashboard(c.var.db, c.var.heute)))
   .route('/artikel', artikelRoutes)
   .route('/lager', lagerRoutes)
+  .route('/inventur', inventurRoutes)
   .route('/mhd', mhdRoutes)
   .route('/rabattregeln', rabattregelRoutes)
   .route('/bestellungen', bestellRoutes);

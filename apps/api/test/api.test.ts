@@ -221,6 +221,39 @@ describe('Teillieferung', () => {
   });
 });
 
+describe('Inventur', () => {
+  it('bucht Differenzen als Korrektur und lässt stimmende Chargen in Ruhe', async () => {
+    const artikelId = await t.neuerArtikel({ einkaufspreisCent: 50 });
+    for (const [menge, mhd] of [
+      [10, '2026-03-20'],
+      [6, '2026-03-21'],
+      [4, '2026-03-22'],
+    ]) {
+      await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge, mhd });
+    }
+    const liste = (await anfrage('GET', '/api/inventur')).daten.filter(
+      (z: { artikelId: number }) => z.artikelId === artikelId,
+    );
+    const gezaehlt = [7, 6, 5];
+    const zaehlungen = liste.map((z: { chargeId: number; menge: number }, i: number) => ({
+      chargeId: z.chargeId,
+      erwartet: z.menge,
+      gezaehlt: gezaehlt[i],
+    }));
+
+    const r = await anfrage('POST', '/api/inventur', { zaehlungen });
+    expect(r.daten).toEqual({ gezaehlt: 3, abweichungen: 2, differenzCent: -100 }); // −3 und +1 à 50 ct
+
+    const { artikel, bewegungen } = (await anfrage('GET', `/api/artikel/${artikelId}`)).daten;
+    expect(artikel.bestand).toBe(18);
+    const korrekturen = bewegungen.filter((b: { typ: string }) => b.typ === 'KORREKTUR');
+    expect(korrekturen.map((b: { menge: number }) => b.menge).sort()).toEqual([-3, 1]);
+
+    // Dieselbe Zählung noch einmal: Der Bestand passt nicht mehr zur Erwartung.
+    expect((await anfrage('POST', '/api/inventur', { zaehlungen })).status).toBe(409);
+  });
+});
+
 describe('Testdaten', () => {
   it('ergeben im Dashboard und in der ABC-Analyse denselben Umsatz – an jedem Wochentag', async () => {
     for (const tag of ['2026-03-10', '2026-03-12', '2026-12-30']) {
