@@ -96,10 +96,14 @@ export async function bucheVerkauf(db: Db, e: { artikelId: number; menge: number
   });
 }
 
-export async function setzeRabatt(db: Db, chargeId: number, rabattProzent: number) {
+export async function setzeRabatt(db: Db, chargeId: number, rabattProzent: number, heute: string) {
+  const [c] = await db.select().from(charge).where(eq(charge.id, chargeId));
+  if (!c) throw nichtGefunden('Charge');
+  if (c.mhd !== null && restTage(c.mhd, heute) < 0) {
+    throw new FachlicherFehler('Abgelaufene Ware darf nicht mehr verkauft werden – bitte abschreiben', 409);
+  }
   const [aktualisiert] = await db.update(charge).set({ rabattProzent }).where(eq(charge.id, chargeId)).returning();
-  if (!aktualisiert) throw nichtGefunden('Charge');
-  return aktualisiert;
+  return aktualisiert!;
 }
 
 /** Schreibt eine Charge ganz oder teilweise ab (z. B. MHD abgelaufen, beschädigt). */

@@ -106,7 +106,8 @@ const mhdRoutes = new Hono<Env>()
     '/chargen/:id/rabatt',
     validiere('param', idParam),
     validiere('json', z.object({ rabattProzent: z.number().int().min(0).max(90) })),
-    async (c) => c.json(await setzeRabatt(c.var.db, c.req.valid('param').id, c.req.valid('json').rabattProzent)),
+    async (c) =>
+      c.json(await setzeRabatt(c.var.db, c.req.valid('param').id, c.req.valid('json').rabattProzent, c.var.heute)),
   )
   .post(
     '/chargen/:id/abschrift',

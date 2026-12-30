@@ -1,5 +1,6 @@
 // Regressionstests für Fehler, die beim Audit gefunden wurden.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { charge } from '../src/db/schema.ts';
 import { testApp } from './hilfen.ts';
 
 let t: Awaited<ReturnType<typeof testApp>>;
@@ -26,5 +27,17 @@ describe('Ungültige Anfragen', () => {
     expect(r.status).toBe(400);
     expect(r.daten.fehler).toMatch(/Zu klein/);
     expect(r.daten.fehler).not.toMatch(/expected|Invalid/);
+  });
+});
+
+describe('Fachliche Sonderfälle', () => {
+  it('setzt keinen Rabatt auf abgelaufene Ware', async () => {
+    const artikelId = await t.neuerArtikel();
+    const [c] = await t.db
+      .insert(charge)
+      .values({ artikelId, menge: 3, mhd: '2026-03-09', eingangsdatum: '2026-03-01' })
+      .returning();
+    const r = await t.anfrage('POST', `/api/mhd/chargen/${c!.id}/rabatt`, { rabattProzent: 50 });
+    expect(r.status).toBe(409);
   });
 });
