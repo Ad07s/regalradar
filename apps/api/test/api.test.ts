@@ -149,6 +149,23 @@ describe('Bestellungen', () => {
 });
 
 describe('Testdaten', () => {
+  it('ergeben im Dashboard und in der ABC-Analyse denselben Umsatz – an jedem Wochentag', async () => {
+    for (const tag of ['2026-03-10', '2026-03-12', '2026-12-30']) {
+      const jetzt = new Date(`${tag}T10:00:00+01:00`);
+      const d = await verbinde('memory');
+      await migriere(d);
+      await seed(d.db, jetzt);
+      const antwort = await erstelleApp({ db: d.db, jetzt: () => jetzt }).request('/api/dashboard');
+      const { kennzahlen, abc } = (await antwort.json()) as {
+        kennzahlen: { umsatzCent: number };
+        abc: Record<string, { umsatzCent: number }>;
+      };
+      const summe = Object.values(abc).reduce((s, k) => s + k.umsatzCent, 0);
+      expect(summe, tag).toBe(kennzahlen.umsatzCent);
+      await d.schliessen();
+    }
+  });
+
   it('erzeugen einen stimmigen Datenbestand', async () => {
     const db2 = await verbinde('memory');
     await migriere(db2);

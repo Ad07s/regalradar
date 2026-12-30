@@ -22,7 +22,7 @@ export async function ladeDashboard(db: Db, heute: string) {
         zeitpunkt: lagerbewegung.zeitpunkt,
       })
       .from(lagerbewegung)
-      .where(gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute, tage - 1))),
+      .where(gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute, tage))),
     db.select({ id: artikel.id, ek: artikel.einkaufspreisCent, vk: artikel.verkaufspreisCent }).from(artikel),
     db.select({ anzahl: sql<number>`count(*)::int` }).from(bestellung).where(eq(bestellung.status, 'OFFEN')),
   ]);

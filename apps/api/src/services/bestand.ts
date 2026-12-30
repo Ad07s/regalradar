@@ -54,9 +54,9 @@ export async function ladeRegeln(db: Db): Promise<RegelEingabe[]> {
     .orderBy(asc(rabattregel.maxRestTage));
 }
 
-/** Beginn des Betrachtungszeitraums (Mitternacht vor 30 Tagen). */
+/** Beginn eines Zeitraums von `tage` Kalendertagen, der heute endet (heute zählt mit). */
 export function zeitraumBeginn(heute: string, tage = BETRACHTUNGSZEITRAUM_TAGE): Date {
-  return tagesbeginn(plusTage(heute, -tage));
+  return tagesbeginn(plusTage(heute, 1 - tage));
 }
 
 async function ladeOffeneMengen(db: Db): Promise<Map<number, number>> {
@@ -186,7 +186,7 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
         and(
           eq(lagerbewegung.artikelId, id),
           eq(lagerbewegung.typ, 'VERKAUF'),
-          gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute, BETRACHTUNGSZEITRAUM_TAGE - 1)),
+          gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute)),
         ),
       ),
     ladeRegeln(db),
