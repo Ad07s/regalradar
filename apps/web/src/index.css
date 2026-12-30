@@ -1,0 +1,90 @@
+@import '@fontsource/barlow/400.css';
+@import '@fontsource/barlow/500.css';
+@import '@fontsource/barlow/600.css';
+@import '@fontsource/barlow-condensed/600.css';
+@import '@fontsource/barlow-condensed/700.css';
+@import 'tailwindcss';
+
+/* Gestaltung: Regaletikett-Optik. Gelb ist ausschließlich für Rabatte/MHD reserviert. */
+@theme {
+  --font-sans: 'Barlow', system-ui, sans-serif;
+  --font-schild: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+
+  --color-papier: #f6f7f5;
+  --color-flaeche: #ffffff;
+  --color-tinte: #1b2430;
+  --color-grau: #5d6878;
+  --color-linie: #dde1e6;
+  --color-regal: #2350a8;
+  --color-regal-hell: #e7edf8;
+  --color-etikett: #ffd23f;
+
+  --color-ampel-rot: #c8223a;
+  --color-ampel-gelb: #b7790a;
+  --color-ampel-gruen: #2b7a4b;
+  --color-ampel-grau: #7b8593;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-tinte);
+    background: var(--color-papier);
+    font-feature-settings: 'tnum' 1;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-schild);
+    letter-spacing: 0.005em;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-regal);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+/* Basis aller Knöpfe – als Utility, damit die Varianten sie per @apply nutzen können */
+@utility knopf {
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+@layer components {
+  .knopf-primaer {
+    @apply knopf bg-regal text-white hover:bg-[#1b3f86];
+  }
+  .knopf-sekundaer {
+    @apply knopf border border-linie bg-flaeche text-tinte hover:border-grau;
+  }
+  .knopf-gefahr {
+    @apply knopf border border-ampel-rot/40 bg-flaeche text-ampel-rot hover:bg-ampel-rot hover:text-white;
+  }
+  .eingabe {
+    @apply w-full rounded-md border border-linie bg-flaeche px-3 py-2 text-sm outline-none focus:border-regal focus:ring-2 focus:ring-regal/20;
+  }
+  .feldname {
+    @apply mb-1 block text-sm font-medium text-grau;
+  }
+  .tabelle {
+    @apply w-full border-collapse text-sm;
+  }
+  .tabelle th {
+    @apply border-b border-linie px-3 py-2 text-left font-medium text-grau whitespace-nowrap;
+  }
+  .tabelle td {
+    @apply border-b border-linie/70 px-3 py-2.5 align-middle;
+  }
+  .tabelle tbody tr:hover {
+    @apply bg-regal-hell/40;
+  }
+  .zahl,
+  .tabelle th.zahl {
+    @apply text-right tabular-nums;
+  }
+}

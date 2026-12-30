@@ -127,7 +127,7 @@ export async function seed(db: Db, jetzt: Date) {
 
   const artikelZeilen = KATALOG.map(([name, kategorie, ek, vk, , sicherheit, lieferzeit, haltbarkeit], i) => ({
     id: i + 1,
-    ean: eanMitPruefziffer(`2${String(1000 + i).padStart(5, '0')}424242`),
+    ean: eanMitPruefziffer(`2${String(1000 + i).padStart(5, '0')}${String((i * 7919 + 4711) % 1_000_000).padStart(6, '0')}`),
     name,
     kategorie,
     einkaufspreisCent: ek,
