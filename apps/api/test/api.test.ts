@@ -235,8 +235,9 @@ describe('Inventur', () => {
       (z: { artikelId: number }) => z.artikelId === artikelId,
     );
     const gezaehlt = [7, 6, 5];
-    const zaehlungen = liste.map((z: { chargeId: number; menge: number }, i: number) => ({
-      chargeId: z.chargeId,
+    const zaehlungen = liste.map((z: { mhd: string; menge: number }, i: number) => ({
+      artikelId,
+      mhd: z.mhd,
       erwartet: z.menge,
       gezaehlt: gezaehlt[i],
     }));
@@ -251,6 +252,22 @@ describe('Inventur', () => {
 
     // Dieselbe Zählung noch einmal: Der Bestand passt nicht mehr zur Erwartung.
     expect((await anfrage('POST', '/api/inventur', { zaehlungen })).status).toBe(409);
+  });
+
+  it('fasst Lieferungen zusammen, die man im Regal nicht unterscheiden kann', async () => {
+    const artikelId = await t.neuerArtikel({ haltbarkeitTage: null });
+    await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 5 });
+    await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 35 });
+    const zeilen = (await anfrage('GET', '/api/inventur')).daten.filter(
+      (z: { artikelId: number }) => z.artikelId === artikelId,
+    );
+    expect(zeilen).toMatchObject([{ mhd: null, menge: 40 }]);
+
+    // 7 fehlen: die alte Charge (5) ist leer, die neue verliert 2
+    const zaehlungen = [{ artikelId, mhd: null, erwartet: 40, gezaehlt: 33 }];
+    expect((await anfrage('POST', '/api/inventur', { zaehlungen })).status).toBe(201);
+    const { chargen } = (await anfrage('GET', `/api/artikel/${artikelId}`)).daten;
+    expect(chargen.map((c: { menge: number }) => c.menge)).toEqual([33]);
   });
 });
 

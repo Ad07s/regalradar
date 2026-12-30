@@ -4,6 +4,7 @@ import { isoDatum, plusTage, tagesbeginn, tageZwischen, wochentag } from '../src
 import { beobachtungstage, berechneDisposition, bestellzyklus, tagesverbrauch } from '../src/domain/disposition.ts';
 import { eanMitPruefziffer, istGueltigeEan } from '../src/domain/ean.ts';
 import { fefoReihenfolge, planeEntnahme } from '../src/domain/fefo.ts';
+import { verteileDifferenz } from '../src/domain/inventur.ts';
 import {
   dringendsterStatus,
   mhdStatus,
@@ -251,6 +252,20 @@ describe('Absatzprognose', () => {
 
   it('rechnet ohne Verkäufe mit der ganzen Menge', () => {
     expect(prognose([charge(1, 6, 10)], 0)).toEqual({ 1: 6 });
+  });
+});
+
+describe('Inventurdifferenz', () => {
+  const alt = { id: 1, menge: 5, mhd: null, eingangsdatum: '2026-03-01' };
+  const neu = { id: 2, menge: 9, mhd: null, eingangsdatum: '2026-03-05' };
+
+  it('zieht Fehlbestand von der ältesten Charge zuerst ab', () => {
+    expect(Object.fromEntries(verteileDifferenz([neu, alt], -3))).toEqual({ 1: -3 });
+    expect(Object.fromEntries(verteileDifferenz([neu, alt], -7))).toEqual({ 1: -5, 2: -2 });
+  });
+
+  it('schreibt Mehrbestand der neuesten Charge gut', () => {
+    expect(Object.fromEntries(verteileDifferenz([neu, alt], 4))).toEqual({ 2: 4 });
   });
 });
 

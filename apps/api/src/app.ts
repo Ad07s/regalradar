@@ -124,7 +124,14 @@ const inventurRoutes = new Hono<Env>()
       'json',
       z.object({
         zaehlungen: z
-          .array(z.object({ chargeId: id, erwartet: menge, gezaehlt: menge.or(z.literal(0)) }))
+          .array(
+            z.object({
+              artikelId: id,
+              mhd: isoDatumSchema.nullable(),
+              erwartet: menge,
+              gezaehlt: menge.or(z.literal(0)),
+            }),
+          )
           .min(1)
           .max(2000),
       }),
