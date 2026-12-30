@@ -10,16 +10,18 @@ import { isoDatum, plusTage, tagesbeginn, wochentag } from '../domain/datum.ts';
 import { berechneDisposition } from '../domain/disposition.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { preisNachRabatt, rabattVorschlag, restTage, STANDARD_RABATTREGELN } from '../domain/mhd.ts';
+import { prognostiziereRest } from '../domain/prognose.ts';
 import { KATALOG } from './katalog.ts';
 import type { bestellposition, bestellung, charge, lagerbewegung } from './schema.ts';
 
 const SIMULATIONSTAGE = 90;
-const LETZTER_PFLEGETAG = -3;
+const LETZTER_RABATTTAG = -1;
+const LETZTER_ABSCHRIFTTAG = -2;
 const LETZTER_BESTELLTAG_HALTBAR = -2;
 /** Artikel mit höchstens so vielen Tagen Haltbarkeit gelten als Frischware und werden täglich disponiert. */
 const FRISCH_BIS_TAGE = 30;
 const OEFFNUNG = { von: 8, bis: 20 };
-const BRUCH_WAHRSCHEINLICHKEIT = 0.003;
+const BRUCH_WAHRSCHEINLICHKEIT = 0.01;
 /** Frischware wird in der Simulation um bis zu diesen Faktor zu großzügig bestellt. */
 const MAX_UEBERBESTELLUNG = 2.6;
 
@@ -36,6 +38,17 @@ interface OffenePosition {
   position: Position;
 }
 
+/** Restposten, die unabhängig von der Simulation im Regal stehen */
+const KURZES_MHD = [
+  { name: 'Smoothie Mango 250 ml', menge: 6, restTage: -1, rabattProzent: 50 },
+  { name: 'Hummus Klassik 200 g', menge: 11, restTage: 0, rabattProzent: 50 },
+  { name: 'Skyr Vanille 450 g', menge: 24, restTage: 1, rabattProzent: 0 },
+  { name: 'Frischkäse Kräuter 200 g', menge: 19, restTage: 2, rabattProzent: 30 },
+  { name: 'Tofu Natur 400 g', menge: 22, restTage: 3, rabattProzent: 0 },
+  { name: 'Bio-Joghurt Natur 500 g', menge: 64, restTage: 4, rabattProzent: 20 },
+];
+
+const istFrisch = (a: Artikel) => a.haltbarkeitTage !== null && a.haltbarkeitTage <= FRISCH_BIS_TAGE;
 const FEIERTAGE = ['01-01', '01-06', '05-01', '10-03', '11-01', '12-25', '12-26'];
 const istGeschlossen = (tag: string) => wochentag(tag) === 0 || FEIERTAGE.includes(tag.slice(5));
 const uhrzeit = (tag: string, stunde: number, minute: number) =>
@@ -89,9 +102,13 @@ export function simuliere(jetzt: Date) {
   }
 
   function setzeRabatte(tag: string) {
-    for (const c of chargen) {
-      if (c.menge === 0) continue;
-      c.rabattProzent = Math.max(c.rabattProzent, rabattVorschlag(c.mhd, tag, STANDARD_RABATTREGELN));
+    for (const { artikel, verkaufProTag } of KATALOG) {
+      const vorhanden = chargenJeArtikel.get(artikel.id)!.filter((c) => c.menge > 0);
+      const rest = prognostiziereRest(vorhanden, verkaufProTag, tag);
+      for (const c of vorhanden) {
+        if (rest.get(c.id) === 0) continue; // verkauft sich ohne Rabatt
+        c.rabattProzent = Math.max(c.rabattProzent, rabattVorschlag(c.mhd, tag, STANDARD_RABATTREGELN));
+      }
     }
   }
 
@@ -135,12 +152,11 @@ export function simuliere(jetzt: Date) {
     }
   }
 
-  function bestelleNach(tag: string, offset: number) {
+  function bestelleNach(tag: string, kommtInFrage: (a: Artikel) => boolean, hoechstens = KATALOG.length) {
     const bestellt: OffenePosition[] = [];
     const bestellungId = bestellungen.length + 1;
     for (const { artikel: a, verkaufProTag } of KATALOG) {
-      const frisch = a.haltbarkeitTage !== null && a.haltbarkeitTage <= FRISCH_BIS_TAGE;
-      if (!frisch && offset > LETZTER_BESTELLTAG_HALTBAR) continue;
+      if (bestellt.length === hoechstens || !kommtInFrage(a)) continue;
       const bestand = chargenJeArtikel
         .get(a.id)!
         .filter((c) => c.mhd === null || restTage(c.mhd, tag) > 0)
@@ -150,7 +166,7 @@ export function simuliere(jetzt: Date) {
       if (!d.bestellen) continue;
       let ankunft = plusTage(tag, a.lieferzeitTage);
       while (istGeschlossen(ankunft)) ankunft = plusTage(ankunft, 1);
-      const faktor = frisch ? 1 + zufall() * (MAX_UEBERBESTELLUNG - 1) : 1;
+      const faktor = istFrisch(a) ? 1 + zufall() * (MAX_UEBERBESTELLUNG - 1) : 1;
       const menge = Math.round(d.bestellmenge * faktor);
       const position = { bestellungId, artikelId: a.id, menge, gelieferteMenge: null };
       bestellt.push({ bestellungId, artikel: a, menge, ankunft, position });
@@ -175,10 +191,18 @@ export function simuliere(jetzt: Date) {
     const tag = plusTage(heute, offset);
     if (istGeschlossen(tag)) continue;
     if (offset < 0) nimmLieferungenAn(tag);
-    if (offset <= LETZTER_PFLEGETAG) setzeRabatte(tag);
+    if (offset <= LETZTER_RABATTTAG) setzeRabatte(tag);
     verkaufe(tag);
-    if (offset <= LETZTER_PFLEGETAG) raeumeAuf(tag);
-    if (offset < 0) bestelleNach(tag, offset);
+    if (offset <= LETZTER_ABSCHRIFTTAG) raeumeAuf(tag);
+    if (offset < 0) bestelleNach(tag, (a) => istFrisch(a) || offset <= LETZTER_BESTELLTAG_HALTBAR);
+  }
+
+  // Damit die Demo an jedem Tag des Jahres etwas zeigt: eine offene Bestellung und Ware mit kurzem MHD
+  bestelleNach(plusTage(heute, -1), (a) => !istFrisch(a), 4);
+  for (const { name, menge, restTage, rabattProzent } of KURZES_MHD) {
+    const a = KATALOG.find((k) => k.artikel.name === name)!.artikel;
+    lagereEin(a, menge, plusTage(heute, restTage), plusTage(heute, -4), 'Restposten aus dem Zentrallager');
+    chargen.at(-1)!.rabattProzent = rabattProzent;
   }
 
   return {
