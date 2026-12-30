@@ -169,8 +169,8 @@ Testbarkeit und Verständlichkeit. Die Formeln für Meldebestand oder FEFO kann 
 **„Was passiert, wenn zwei Kassen gleichzeitig denselben Artikel verkaufen?“**
 Jeder Verkauf läuft in einer Transaktion und sperrt die Chargen des Artikels mit `SELECT … FOR UPDATE`. Die zweite Kasse wartet kurz und rechnet dann mit dem neuen Bestand. Ist nicht mehr genug da, bekommt sie einen Fehler 409. Dafür gibt es einen Test, der acht Verkäufe gleichzeitig auf fünf Stück loslässt: Genau fünf klappen.
 
-**„Haben Sie einen interessanten Fehler gefunden?“**
-Zwei gute Beispiele. Erstens: Ein Doppelklick auf „Lieferung einbuchen“ konnte die Ware doppelt einbuchen. Das fiel in den Tests nicht auf, weil PGlite nur eine Verbindung kennt. Erst Tests gegen echtes PostgreSQL haben es gezeigt. Zweitens: Die Inventur zeigte Zahnpasta zweimal an, weil sie aus zwei Lieferungen stammte. Im Regal kann das niemand unterscheiden. Jetzt wird pro Artikel und MHD gezählt.
+**„Welche interessanten Fehler gab es im Projekt?“**
+Zwei gute Beispiele, beide hat die KI beim Prüfen ihrer eigenen Arbeit entdeckt. Erstens: Ein Doppelklick auf „Lieferung einbuchen“ konnte die Ware doppelt einbuchen. Das fiel in den Tests nicht auf, weil PGlite nur eine Verbindung kennt. Erst Tests gegen echtes PostgreSQL haben es gezeigt. Zweitens: Die Inventur zeigte Zahnpasta zweimal an, weil sie aus zwei Lieferungen stammte. Im Regal kann das niemand unterscheiden. Jetzt wird pro Artikel und MHD gezählt.
 
 **„Warum haben Sie das Diagramm selbst gebaut?“**
 Die Diagrammbibliothek machte mit rund 400 kB fast die Hälfte des JavaScripts aus, gebraucht wurden nur einfache Säulen. Bei Liniendiagrammen, Zoom oder vielen Datenreihen würde ich wieder eine Bibliothek nehmen. → ADR 0004

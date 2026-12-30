@@ -62,7 +62,7 @@ Die KI hat zuerst ihre eigene erste Version geprüft und dabei Fehler gefunden, 
 
 Danach kamen die Erweiterungen (Storno, Teillieferung, Inventur, Prognose, Etikettendruck, Auswertung), das neue Design und die Browsertests.
 
-**Lehre daraus:** Grüne Tests beweisen nur, was sie prüfen. Der Auftrag „such Fehler in deiner eigenen Arbeit“ hat mehr gebracht als der Auftrag „schreib Tests dazu“.
+**Beobachtung:** Grüne Tests beweisen nur, was sie prüfen. Alle 44 Tests der ersten Version liefen durch, während diese Fehler im Code steckten. Erst der ausdrückliche Auftrag, die eigene Arbeit zu prüfen, hat sie ans Licht gebracht.
 
 ## Was ich daraus gelernt habe
 
