@@ -1,5 +1,5 @@
 // Bestellvorschläge, Bestellungen anlegen und Lieferungen einbuchen.
-import { desc, eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray, ne } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung } from '../db/schema.ts';
 import { plusTage } from '../domain/datum.ts';
@@ -29,8 +29,20 @@ export async function ladeBestellvorschlaege(db: Db, heute: string) {
     );
 }
 
+const ANZAHL_ERLEDIGTE = 50;
+
+/** Alle offenen Bestellungen und dazu die letzten erledigten, neueste zuerst. */
 export async function ladeBestellungen(db: Db) {
-  const kopf = await db.select().from(bestellung).orderBy(desc(bestellung.erstelltAm), desc(bestellung.id)).limit(50);
+  const [offene, erledigte] = await Promise.all([
+    db.select().from(bestellung).where(eq(bestellung.status, 'OFFEN')).orderBy(desc(bestellung.id)),
+    db
+      .select()
+      .from(bestellung)
+      .where(ne(bestellung.status, 'OFFEN'))
+      .orderBy(desc(bestellung.id))
+      .limit(ANZAHL_ERLEDIGTE),
+  ]);
+  const kopf = [...offene, ...erledigte];
   if (kopf.length === 0) return [];
 
   const positionen = await db

@@ -40,4 +40,12 @@ describe('Fachliche Sonderfälle', () => {
     const r = await t.anfrage('POST', `/api/mhd/chargen/${c!.id}/rabatt`, { rabattProzent: 50 });
     expect(r.status).toBe(409);
   });
+
+  it('zeigt alle offenen Bestellungen, auch wenn es mehr als 50 sind', async () => {
+    const artikelId = await t.neuerArtikel();
+    for (let i = 0; i < 55; i++)
+      await t.anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId, menge: 1 }] });
+    const { daten } = await t.anfrage('GET', '/api/bestellungen');
+    expect(daten).toHaveLength(55);
+  });
 });
