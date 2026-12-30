@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { Db } from './db/client.ts';
 import { isoDatum } from './domain/datum.ts';
 import { istGueltigeEan } from './domain/ean.ts';
+import { ladeAuswertung } from './services/auswertung.ts';
 import { ladeArtikelDetail, ladeMhdListe, ladeRegeln, ladeUebersicht } from './services/bestand.ts';
 import {
   ladeBestellungen,
@@ -214,6 +215,11 @@ const bestellRoutes = new Hono<Env>()
 const routes = new Hono<Env>()
   .get('/health', (c) => c.json({ status: 'ok' as const }))
   .get('/dashboard', async (c) => c.json(await ladeDashboard(c.var.db, c.var.heute)))
+  .get(
+    '/auswertung',
+    validiere('query', z.object({ tage: z.coerce.number().int().min(1).max(365).default(30) })),
+    async (c) => c.json(await ladeAuswertung(c.var.db, c.var.heute, c.req.valid('query').tage)),
+  )
   .route('/artikel', artikelRoutes)
   .route('/lager', lagerRoutes)
   .route('/inventur', inventurRoutes)

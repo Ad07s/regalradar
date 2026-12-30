@@ -295,6 +295,34 @@ describe('Rabattvorschlag mit Prognose', () => {
   });
 });
 
+describe('Auswertung', () => {
+  it('ist in sich stimmig: Kategorien, Artikel und Tage ergeben dieselbe Summe', async () => {
+    const d = await verbinde('memory');
+    await migriere(d);
+    await seed(d.db, JETZT);
+    const app = erstelleApp({ db: d.db, jetzt: () => JETZT });
+    type Posten = { umsatzCent: number; rohertragCent: number };
+    const summe = (liste: Posten[], feld: keyof Posten) => liste.reduce((s, x) => s + x[feld], 0);
+
+    for (const tage of [7, 30, 90]) {
+      const a = (await (await app.request(`/api/auswertung?tage=${tage}`)).json()) as {
+        gesamt: Posten;
+        davor: Posten | null;
+        verlauf: Posten[];
+        kategorien: Posten[];
+        artikel: Posten[];
+      };
+      expect(a.verlauf).toHaveLength(tage);
+      for (const liste of [a.verlauf, a.kategorien, a.artikel]) {
+        expect(summe(liste, 'umsatzCent')).toBe(a.gesamt.umsatzCent);
+        expect(summe(liste, 'rohertragCent')).toBe(a.gesamt.rohertragCent);
+      }
+      expect(a.davor === null).toBe(tage === 90); // die 90 Tage davor sind nicht erfasst
+    }
+    await d.schliessen();
+  });
+});
+
 describe('Testdaten', () => {
   it('ergeben im Dashboard und in der ABC-Analyse denselben Umsatz – an jedem Wochentag', async () => {
     for (const tag of ['2026-03-10', '2026-03-12', '2026-12-30']) {
