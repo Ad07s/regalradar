@@ -1,81 +1,48 @@
 # Arbeiten mit KI
 
-Dieses Projekt ist bewusst in Zusammenarbeit mit einer KI (Claude von Anthropic) entstanden. Ich wollte herausfinden, wie man KI in der Softwareentwicklung sinnvoll steuert – und das transparent dokumentieren.
+RegalRadar ist bewusst in Zusammenarbeit mit einer KI (Claude von Anthropic) entstanden. Ich wollte herausfinden, wie man KI in der Softwareentwicklung sinnvoll steuert, und das transparent dokumentieren.
+
+## Warum dieses Projekt
+
+Das Thema habe ich gezielt gewählt: Mich interessiert der Filialhandel, und in diese Richtung möchte ich auch beruflich gehen. Besonders spannend fand ich die Frage, wie man ein solches System konzipiert, von der Lieferung über das Regal bis zum Verkauf.
 
 ## Rollenverteilung
 
 | Ich (Abdullah) | KI |
 |---|---|
-| Idee, Fachdomäne und Zielsetzung (Portfolio im Handelskontext, Frontend-Schwerpunkt) | Vorschläge für Projektideen und Tech-Stack |
-| Auswahl der Idee (Warenwirtschaft + MHD-Manager kombinieren) | Ausarbeitung von Phasenplan und Zeitschätzung |
-| Auftrag zur Umsetzung, Prüfung des Ergebnisses | Konzept, Code, Tests und Dokumentation |
-| Verstehen, Erklären, Weiterentwickeln (siehe [projekt-erklaert.md](projekt-erklaert.md)) | Erklärung der Entscheidungen |
+| Grundidee: Warenwirtschaft für eine Handelsfiliale | Konkrete Projektvarianten zur Auswahl |
+| Zielsetzung mit Schwerpunkt Frontend; Vorgabe TypeScript und Vite | Vorschlag für den übrigen Tech-Stack |
+| Entscheidung, Warenwirtschaft und MHD-Management zu verbinden | Ausarbeitung von Konzept, Datenmodell und Fachlogik |
+| Vorgehen in Etappen: erst planen, dann umsetzen, dann prüfen und erweitern | Ausarbeitung der einzelnen Arbeitsschritte |
+| Auftrag zur Umsetzung, Wünsche zu Funktionen und Gestaltung | Programmierung, Tests und Dokumentation |
+| Auftrag zur Fehlersuche mit klaren Qualitätszielen | Fehler finden, beheben und mit Tests absichern |
+| Ausprobieren der App, Rückmeldungen, Veröffentlichung auf GitHub | Umsetzung der Rückmeldungen |
 
-In den Git-Commits ist die KI-Beteiligung mit `Co-Authored-By` gekennzeichnet.
+In den Git-Commits ist die Beteiligung der KI mit `Co-Authored-By` gekennzeichnet.
 
-## Verlauf
+## Qualitätssicherung
 
-### 1. Brainstorming
-Mein Prompt (sinngemäß): *„Ich will ein Uni-/Portfolio-Projekt mit dir machen, Richtung Frontend oder App, mit TypeScript und Vite, im wirtschaftlichen Kontext – zum Beispiel ein Lager von dm, Lidl oder einem Supermarkt. Ich habe Java, Python, Spring Boot und FastAPI-Kenntnisse“* – dazu mein Lebenslauf.
+Meine Anforderungen an die Anwendung:
 
-Die KI schlug vier Ideen vor (Filial-Warenwirtschaft, MHD-/Food-Waste-Manager, Kommissionier-App, Event-Tool aus meinem Nebenjob) und empfahl, 1 und 2 zu kombinieren.
+- Sie arbeitet fehlerfrei und in sich logisch.
+- Alle Werte sind sinnvoll. Ungültige Bestände, Mengen oder Summen dürfen gar nicht erst entstehen.
+- Es wird nie mehr verkauft, als vorhanden ist, und nur in ganzen Stücken, also zum Beispiel keine 88,2 Äpfel.
+- Überflüssiger Code wird entfernt.
 
-### 2. Planung
-Prompt: *„1 und 2 zusammengelegt – wie sieht der Step-by-Step-Plan aus und wie viel Zeit würde das brauchen?“*
+Die erste Version der KI lief und bestand alle Tests, enthielt aber trotzdem Fehler. Ich habe mich darauf nicht verlassen, sondern eine vollständige Überprüfung beauftragt. Die KI hat daraufhin ihre eigene Arbeit geprüft und unter anderem diese Fehler gefunden und behoben:
 
-Ergebnis: 8 Phasen von Konzept bis Präsentation, geschätzt 90–100 Stunden bei manueller Umsetzung.
-
-### 3. Umsetzung
-Prompt: *„Übernimm das komplette Projekt, bau es auf und erkläre es mir danach.“*
-
-Die KI hat in einer Sitzung in dieser Reihenfolge gearbeitet:
-
-1. Konzept: User Stories, Datenmodell, Fachlogik, Architekturentscheidungen (ADRs)
-2. Fachlogik als reine Funktionen + Unit-Tests
-3. REST-API, Services, Testdaten-Simulation + Integrationstests
-4. Frontend mit eigenem Designkonzept
-5. Docker, CI, Dokumentation
-6. Prüfung: Typprüfung, alle Tests, Build, Screenshots aller Seiten im Browser, Test gegen echtes PostgreSQL
-
-### Entscheidungen, die unterwegs getroffen wurden
-
-- **Hono statt Spring Boot** – In der KI-Umgebung war Maven Central nicht erreichbar; ein Java-Backend hätte nicht getestet werden können. Gleichzeitig passt Full-Stack-TypeScript besser zum Frontend-Fokus. → [ADR 0001](decisions/0001-typescript-fullstack-mit-hono.md)
-- **Hono 5 hatte eine Typ-Änderung**, durch die der erste Entwurf des API-Clients nur `never` lieferte. Die KI hat das beim Typprüfen bemerkt, die Typdefinitionen der Bibliothek gelesen und die Lösung angepasst.
-- **Tailwind 4** erlaubt `@apply` nur noch auf Utilities – der Build schlug fehl und wurde korrigiert.
-- **Testdaten**: Die erste Simulation erzeugte zu wenige kritische MHD-Fälle für eine sinnvolle Demo. Die Simulation wurde angepasst (Lieferungen mit 55–100 % Restlaufzeit, geschlossene Feiertage).
-
-### 4. Überarbeitung
-Prompt (gekürzt): *„Teste wirklich alles, mach Bugfixes, streiche toten Code raus, optimiere und gestalte es schöner. Bau Erweiterungen ein wie Stornieren und Bestellungen. Mach viele Commits, auch für kleine Fixes.“*
-
-Die KI hat zuerst ihre eigene erste Version geprüft und dabei Fehler gefunden, die alle 44 vorhandenen Tests nicht bemerkt hatten:
-
-| Fehler | Wie er aufgefallen ist |
+| Fehler | Lösung |
 |---|---|
-| Lieferung und Abschrift konnten bei gleichzeitigen Klicks doppelt gebucht werden | Tests gegen echtes PostgreSQL statt PGlite |
-| Kaputtes JSON und zu große Zahlen führten zu Serverfehlern | gezielt unsinnige Anfragen geschickt |
-| Umsatz im Dashboard und in der ABC-Analyse wichen voneinander ab (30 gegen 31 Tage) | zwei Summen verglichen, die gleich sein müssen |
-| „Heute“ war auf Servern in anderer Zeitzone nachts falsch | Tests mit verschiedenen Zeitzonen |
-| Eine Preisänderung hätte alte Umsätze verändert | beim Planen von „Artikel bearbeiten“ überlegt, was dann kaputtgeht |
-| Bestellmenge bei Frischware zu hoch | Formel an einem Beispiel nachgerechnet |
-| Offene Bestellungen verschwanden ab der 51. | Grenzfall ausprobiert |
-| Inventur zeigte denselben Artikel mehrfach | Browsertest, der an der falschen Zeile hängen blieb |
+| Eine Lieferung oder Abschrift konnte bei gleichzeitigen Klicks doppelt gebucht werden | Die Datenbank sperrt den Vorgang, bis er abgeschlossen ist |
+| Eine spätere Preisänderung hätte alte Umsätze verfälscht | Jede Buchung speichert den Preis, der zu diesem Zeitpunkt galt |
+| Der Umsatz wich zwischen zwei Auswertungen voneinander ab | Beide werten denselben Zeitraum aus |
+| Für Frischware wurde zu viel nachbestellt | Der vorhandene Restbestand wird berücksichtigt |
+| Offene Bestellungen verschwanden ab der 51. aus der Liste | Offene Bestellungen werden immer vollständig angezeigt |
+| Die Inventur führte denselben Artikel mehrfach auf | Gezählt wird pro Artikel und Mindesthaltbarkeitsdatum |
 
-Danach kamen die Erweiterungen (Storno, Teillieferung, Inventur, Prognose, Etikettendruck, Auswertung), das neue Design und die Browsertests.
+Für die behobenen Fehler gibt es automatische Tests, ebenso dafür, dass Mengen mit Nachkommastellen, null oder negative Mengen abgelehnt werden.
 
-**Beobachtung:** Grüne Tests beweisen nur, was sie prüfen. Alle 44 Tests der ersten Version liefen durch, während diese Fehler im Code steckten. Erst der ausdrückliche Auftrag, die eigene Arbeit zu prüfen, hat sie ans Licht gebracht.
+## Technische Entscheidungen
 
-## Was ich daraus gelernt habe
-
-*(Diesen Abschnitt fülle ich selbst aus, nachdem ich den Code durchgearbeitet habe.)*
-
-- 
-- 
-- 
-
-## Meine Erweiterungen
-
-*(Hier dokumentiere ich, was ich selbst ergänzt habe – siehe Übungen in [projekt-erklaert.md](projekt-erklaert.md#6-übungen-um-das-projekt-zu-meinem-eigenen-zu-machen).)*
-
-| Datum | Erweiterung | Wie ich die KI dabei genutzt habe |
-|---|---|---|
-| | | |
+- **Hono statt Spring Boot:** Das Projekt setzt durchgängig auf TypeScript. Das passt zum Schwerpunkt Frontend und ergänzt mein bestehendes Java-Projekt. In der Arbeitsumgebung der KI ließ sich ein Java-Backend außerdem nicht testen. Details stehen in [ADR 0001](decisions/0001-typescript-fullstack-mit-hono.md).
+- **Weitere Entscheidungen** sind in den [Entscheidungsnotizen (ADRs)](decisions/) begründet.
