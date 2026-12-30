@@ -19,6 +19,7 @@ import {
   storniereBestellung,
 } from './services/bestellungen.ts';
 import {
+  aendereArtikel,
   bucheVerkauf,
   bucheWareneingang,
   ersetzeRabattregeln,
@@ -91,7 +92,13 @@ const artikelRoutes = new Hono<Env>()
     c.json(await ladeArtikelDetail(c.var.db, c.req.valid('param').id, c.var.heute)),
   )
   .post('/', validiere('json', artikelSchema), async (c) =>
-    c.json(await legeArtikelAn(c.var.db, c.req.valid('json')), 201),
+    c.json(await legeArtikelAn(c.var.db, c.req.valid('json'), c.var.heute), 201),
+  )
+  .put(
+    '/:id',
+    validiere('param', idParam),
+    validiere('json', artikelSchema.extend({ aktiv: z.boolean() })),
+    async (c) => c.json(await aendereArtikel(c.var.db, c.req.valid('param').id, c.req.valid('json'))),
   );
 
 const lagerRoutes = new Hono<Env>()

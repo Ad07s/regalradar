@@ -1,51 +1,38 @@
 // Lesende Auswertungen über den Bestand. Lädt die Rohdaten mit wenigen Abfragen
 // und rechnet dann mit den reinen Funktionen aus src/domain.
-import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm';
+import { asc, desc, eq, gt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { type AbcKlasse, abcAnalyse } from '../domain/abc.ts';
-import { plusTage } from '../domain/datum.ts';
 import {
   BETRACHTUNGSZEITRAUM_TAGE,
+  beobachtungstage,
   berechneDisposition,
-  type Disposition,
   tagesverbrauch,
 } from '../domain/disposition.ts';
 import { fefoReihenfolge } from '../domain/fefo.ts';
 import {
   dringendsterStatus,
-  type MhdStatus,
   mhdStatus,
   preisNachRabatt,
   type RegelEingabe,
   rabattVorschlag,
   restTage,
 } from '../domain/mhd.ts';
+import { prognostiziereRest } from '../domain/prognose.ts';
 import { nichtGefunden } from './fehler.ts';
 import { KEINE_BEWEGUNG, letzteTage, type Summen, summenJeArtikel, summenJeTag } from './umsatz.ts';
 
-export interface ArtikelUebersicht {
-  id: number;
-  ean: string;
-  name: string;
-  kategorie: string;
-  einkaufspreisCent: number;
-  verkaufspreisCent: number;
-  haltbarkeitTage: number | null;
-  lieferzeitTage: number;
-  sicherheitsbestand: number;
-  bestand: number;
-  davonAbgelaufen: number;
-  bestandswertCent: number;
-  verkauft30: number;
-  umsatz30Cent: number;
+/** Ein Artikel mit allem, was die Auswertungen brauchen. */
+interface Lagerposten {
+  artikel: Artikel;
+  /** nur Chargen mit Bestand, in Verkaufsreihenfolge */
+  chargen: Charge[];
+  verkauf: Summen;
   tagesverbrauch: number;
-  abc: AbcKlasse;
-  naechstesMhd: string | null;
-  mhdStatus: MhdStatus;
   offeneMenge: number;
-  disposition: Disposition;
+  abc: AbcKlasse;
 }
 
 export async function ladeRegeln(db: Db): Promise<RegelEingabe[]> {
@@ -62,90 +49,82 @@ async function ladeOffeneMengen(db: Db): Promise<Map<number, number>> {
     .innerJoin(bestellung, eq(bestellung.id, bestellposition.bestellungId))
     .where(eq(bestellung.status, 'OFFEN'))
     .groupBy(bestellposition.artikelId);
-  return new Map(zeilen.map((z) => [z.artikelId, Number(z.menge)]));
+  return new Map(zeilen.map((z) => [z.artikelId, z.menge]));
 }
 
-function berechneUebersicht(
-  a: Artikel,
-  chargen: Charge[],
-  verkauf: Summen,
-  offeneMenge: number,
-  heute: string,
-  abc: AbcKlasse,
-): ArtikelUebersicht {
-  const bestand = chargen.reduce((s, c) => s + c.menge, 0);
-  const davonAbgelaufen = chargen
-    .filter((c) => c.mhd !== null && restTage(c.mhd, heute) < 0)
-    .reduce((s, c) => s + c.menge, 0);
-  const tv = tagesverbrauch(verkauf.verkauft);
-  const mhds = chargen
-    .map((c) => c.mhd)
-    .filter((m): m is string => m !== null)
-    .sort();
-
-  return {
-    id: a.id,
-    ean: a.ean,
-    name: a.name,
-    kategorie: a.kategorie,
-    einkaufspreisCent: a.einkaufspreisCent,
-    verkaufspreisCent: a.verkaufspreisCent,
-    haltbarkeitTage: a.haltbarkeitTage,
-    lieferzeitTage: a.lieferzeitTage,
-    sicherheitsbestand: a.sicherheitsbestand,
-    bestand,
-    davonAbgelaufen,
-    bestandswertCent: bestand * a.einkaufspreisCent,
-    verkauft30: verkauf.verkauft,
-    umsatz30Cent: verkauf.umsatzCent,
-    tagesverbrauch: Math.round(tv * 100) / 100,
-    abc,
-    naechstesMhd: mhds[0] ?? null,
-    mhdStatus: dringendsterStatus(chargen.map((c) => mhdStatus(c.mhd, heute))),
-    offeneMenge,
-    disposition: berechneDisposition({
-      tagesverbrauch: tv,
-      lieferzeitTage: a.lieferzeitTage,
-      sicherheitsbestand: a.sicherheitsbestand,
-      haltbarkeitTage: a.haltbarkeitTage,
-      bestand: bestand - davonAbgelaufen,
-      offeneMenge,
-    }),
-  };
-}
-
-export async function ladeUebersicht(db: Db, heute: string): Promise<ArtikelUebersicht[]> {
+export async function ladeLager(db: Db, heute: string): Promise<Lagerposten[]> {
   const [alleArtikel, alleChargen, verkaeufe, offen] = await Promise.all([
     db.select().from(artikel).orderBy(asc(artikel.name)),
     db.select().from(charge).where(gt(charge.menge, 0)),
     summenJeArtikel(db, letzteTage(heute, BETRACHTUNGSZEITRAUM_TAGE)),
     ladeOffeneMengen(db),
   ]);
-  const chargenJeArtikel = gruppiere(alleChargen, (c) => c.artikelId);
+  const chargen = Map.groupBy(alleChargen, (c) => c.artikelId);
   const verkauf = (id: number) => verkaeufe.get(id) ?? KEINE_BEWEGUNG;
-  const klassen = abcAnalyse(alleArtikel.map((a) => ({ artikelId: a.id, umsatzCent: verkauf(a.id).umsatzCent })));
+  const abc = abcAnalyse(alleArtikel.map((a) => ({ artikelId: a.id, umsatzCent: verkauf(a.id).umsatzCent })));
 
-  return alleArtikel.map((a) =>
-    berechneUebersicht(
-      a,
-      chargenJeArtikel.get(a.id) ?? [],
-      verkauf(a.id),
-      offen.get(a.id) ?? 0,
-      heute,
-      klassen.get(a.id) ?? 'C',
-    ),
-  );
+  return alleArtikel.map((a) => ({
+    artikel: a,
+    chargen: fefoReihenfolge(chargen.get(a.id) ?? []),
+    verkauf: verkauf(a.id),
+    tagesverbrauch: tagesverbrauch(verkauf(a.id).verkauft, beobachtungstage(a.angelegtAm, heute)),
+    offeneMenge: offen.get(a.id) ?? 0,
+    abc: abc.get(a.id)!,
+  }));
+}
+
+const summeMenge = (chargen: { menge: number }[]) => chargen.reduce((s, c) => s + c.menge, 0);
+
+export function erstelleUebersicht(posten: Lagerposten, heute: string) {
+  const { artikel: a, chargen, verkauf, offeneMenge, abc } = posten;
+  const bestand = summeMenge(chargen);
+  const davonAbgelaufen = summeMenge(chargen.filter((c) => mhdStatus(c.mhd, heute) === 'abgelaufen'));
+  return {
+    ...a,
+    bestand,
+    davonAbgelaufen,
+    bestandswertCent: bestand * a.einkaufspreisCent,
+    verkauft30: verkauf.verkauft,
+    umsatz30Cent: verkauf.umsatzCent,
+    tagesverbrauch: Math.round(posten.tagesverbrauch * 100) / 100,
+    abc,
+    naechstesMhd: chargen[0]?.mhd ?? null,
+    mhdStatus: dringendsterStatus(chargen.map((c) => mhdStatus(c.mhd, heute))),
+    offeneMenge,
+    disposition: berechneDisposition({
+      ...a,
+      tagesverbrauch: posten.tagesverbrauch,
+      bestand: bestand - davonAbgelaufen,
+      offeneMenge,
+    }),
+  };
+}
+
+export async function ladeUebersicht(db: Db, heute: string) {
+  return (await ladeLager(db, heute)).map((posten) => erstelleUebersicht(posten, heute));
+}
+
+/** Eine Charge mit MHD-Status, Prognose und Rabattvorschlag. */
+function bewerteChargen(posten: Lagerposten, regeln: RegelEingabe[], heute: string) {
+  const prognose = prognostiziereRest(posten.chargen, posten.tagesverbrauch, heute);
+  return posten.chargen.map((c) => {
+    const prognoseRest = prognose.get(c.id)!;
+    return {
+      ...c,
+      restTage: c.mhd === null ? null : restTage(c.mhd, heute),
+      status: mhdStatus(c.mhd, heute),
+      prognoseRest,
+      // Was sich rechtzeitig verkauft, braucht keinen Rabatt.
+      rabattVorschlag: prognoseRest > 0 ? rabattVorschlag(c.mhd, heute, regeln) : 0,
+    };
+  });
 }
 
 export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
-  const uebersicht = (await ladeUebersicht(db, heute)).find((u) => u.id === id);
-  if (!uebersicht) throw nichtGefunden('Artikel');
+  const posten = (await ladeLager(db, heute)).find((p) => p.artikel.id === id);
+  if (!posten) throw nichtGefunden('Artikel');
 
-  const [chargen, bewegungen, verlauf, regeln] = await Promise.all([
-    db
-      .select()
-      .from(charge)
-      .where(and(eq(charge.artikelId, id), gt(charge.menge, 0))),
+  const [bewegungen, verlauf, regeln] = await Promise.all([
     db
       .select()
       .from(lagerbewegung)
@@ -157,74 +136,44 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
   ]);
 
   return {
-    artikel: uebersicht,
-    chargen: fefoReihenfolge(chargen).map((c) => ({
-      ...c,
-      restTage: c.mhd === null ? null : restTage(c.mhd, heute),
-      status: mhdStatus(c.mhd, heute),
-      rabattVorschlag: rabattVorschlag(c.mhd, heute, regeln),
-    })),
+    artikel: erstelleUebersicht(posten, heute),
+    chargen: bewerteChargen(posten, regeln, heute),
     bewegungen: bewegungen.map((b) => ({ ...b, zeitpunkt: b.zeitpunkt.toISOString() })),
     verlauf: verlauf.map(({ datum, verkauft }) => ({ datum, verkauft })),
   };
 }
 
-export interface MhdEintrag {
-  chargeId: number;
-  artikelId: number;
-  artikelName: string;
-  kategorie: string;
-  menge: number;
-  mhd: string;
-  restTage: number;
-  status: MhdStatus;
-  rabattProzent: number;
-  rabattVorschlag: number;
-  verkaufspreisCent: number;
-  preisNachRabattCent: number;
-  warenwertCent: number;
-}
-
-/** Alle Chargen mit MHD, die innerhalb von `maxTage` ablaufen (oder schon abgelaufen sind). */
-export async function ladeMhdListe(db: Db, heute: string, maxTage: number): Promise<MhdEintrag[]> {
-  const [zeilen, regeln] = await Promise.all([
-    db
-      .select({ c: charge, a: artikel })
-      .from(charge)
-      .innerJoin(artikel, eq(artikel.id, charge.artikelId))
-      .where(and(gt(charge.menge, 0), lte(charge.mhd, plusTage(heute, maxTage)))),
-    ladeRegeln(db),
-  ]);
-
-  return zeilen
-    .map(({ c, a }) => {
-      const mhd = c.mhd as string;
-      return {
-        chargeId: c.id,
-        artikelId: a.id,
-        artikelName: a.name,
-        kategorie: a.kategorie,
-        menge: c.menge,
-        mhd,
-        restTage: restTage(mhd, heute),
-        status: mhdStatus(mhd, heute),
-        rabattProzent: c.rabattProzent,
-        rabattVorschlag: rabattVorschlag(mhd, heute, regeln),
-        verkaufspreisCent: a.verkaufspreisCent,
-        preisNachRabattCent: preisNachRabatt(a.verkaufspreisCent, c.rabattProzent),
-        warenwertCent: c.menge * a.einkaufspreisCent,
-      };
-    })
+/** Alle Chargen, deren MHD in höchstens `maxTage` Tagen erreicht ist, dringendste zuerst. */
+export function erstelleMhdListe(lager: Lagerposten[], regeln: RegelEingabe[], heute: string, maxTage: number) {
+  return lager
+    .flatMap((posten) =>
+      bewerteChargen(posten, regeln, heute).flatMap(({ id, mhd, restTage, menge, rabattProzent, ...c }) => {
+        if (mhd === null || restTage === null || restTage > maxTage) return [];
+        const { artikel: a } = posten;
+        return {
+          chargeId: id,
+          artikelId: a.id,
+          artikelName: a.name,
+          ean: a.ean,
+          kategorie: a.kategorie,
+          menge,
+          mhd,
+          restTage,
+          status: c.status,
+          prognoseRest: c.prognoseRest,
+          rabattProzent,
+          rabattVorschlag: c.rabattVorschlag,
+          verkaufspreisCent: a.verkaufspreisCent,
+          preisNachRabattCent: preisNachRabatt(a.verkaufspreisCent, rabattProzent),
+          warenwertCent: menge * a.einkaufspreisCent,
+          risikoCent: c.prognoseRest * a.einkaufspreisCent,
+        };
+      }),
+    )
     .sort((x, y) => x.restTage - y.restTage || x.artikelName.localeCompare(y.artikelName, 'de'));
 }
 
-function gruppiere<T, K>(liste: T[], schluessel: (t: T) => K): Map<K, T[]> {
-  const map = new Map<K, T[]>();
-  for (const el of liste) {
-    const k = schluessel(el);
-    const gruppe = map.get(k);
-    if (gruppe) gruppe.push(el);
-    else map.set(k, [el]);
-  }
-  return map;
+export async function ladeMhdListe(db: Db, heute: string, maxTage: number) {
+  const [lager, regeln] = await Promise.all([ladeLager(db, heute), ladeRegeln(db)]);
+  return erstelleMhdListe(lager, regeln, heute, maxTage);
 }

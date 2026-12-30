@@ -2,7 +2,7 @@
 // Jede Bestandsänderung erzeugt zusätzlich eine Lagerbewegung (Buchungsjournal).
 import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import type { Artikel, Charge, NeuerArtikel } from '../db/schema.ts';
+import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { preisNachRabatt, type RegelEingabe, restTage } from '../domain/mhd.ts';
@@ -14,12 +14,34 @@ async function holeArtikel(db: Db, id: number) {
   return a;
 }
 
-export async function legeArtikelAn(db: Db, daten: Omit<NeuerArtikel, 'id'>) {
+/** Alles, was man an einem Artikel eingeben kann. */
+export type Artikeldaten = Omit<Artikel, 'id' | 'aktiv' | 'angelegtAm'>;
+
+export async function legeArtikelAn(db: Db, daten: Artikeldaten, heute: string) {
+  const [neu] = await mitEindeutigerEan(
+    daten.ean,
+    db
+      .insert(artikel)
+      .values({ ...daten, angelegtAm: heute })
+      .returning(),
+  );
+  return neu!;
+}
+
+export async function aendereArtikel(db: Db, id: number, daten: Artikeldaten & { aktiv: boolean }) {
+  const [geaendert] = await mitEindeutigerEan(
+    daten.ean,
+    db.update(artikel).set(daten).where(eq(artikel.id, id)).returning(),
+  );
+  if (!geaendert) throw nichtGefunden('Artikel');
+  return geaendert;
+}
+
+async function mitEindeutigerEan<T>(ean: string, abfrage: PromiseLike<T>): Promise<T> {
   try {
-    const [neu] = await db.insert(artikel).values(daten).returning();
-    return neu!;
+    return await abfrage;
   } catch (fehler) {
-    if (istDoppelt(fehler)) throw new FachlicherFehler(`Ein Artikel mit EAN ${daten.ean} existiert bereits`, 409);
+    if (istDoppelt(fehler)) throw new FachlicherFehler(`Ein Artikel mit EAN ${ean} existiert bereits`, 409);
     throw fehler;
   }
 }

@@ -86,8 +86,10 @@ export async function legeBestellungAn(db: Db, positionen: { artikelId: number; 
   for (const p of positionen) zusammen.set(p.artikelId, (zusammen.get(p.artikelId) ?? 0) + p.menge);
 
   const ids = [...zusammen.keys()];
-  const vorhanden = await db.select({ id: artikel.id }).from(artikel).where(inArray(artikel.id, ids));
+  const vorhanden = await db.select().from(artikel).where(inArray(artikel.id, ids));
   if (vorhanden.length !== ids.length) throw new FachlicherFehler('Mindestens ein Artikel existiert nicht', 404);
+  const ausgelistet = vorhanden.find((a) => !a.aktiv);
+  if (ausgelistet) throw new FachlicherFehler(`„${ausgelistet.name}“ ist ausgelistet und kann nicht bestellt werden`);
 
   return db.transaction(async (tx) => {
     const [kopf] = await tx.insert(bestellung).values({ erstelltAm: jetzt }).returning();

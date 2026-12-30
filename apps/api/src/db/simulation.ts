@@ -181,7 +181,13 @@ export function simuliere(jetzt: Date) {
     if (offset < 0) bestelleNach(tag, offset);
   }
 
-  return { artikel: KATALOG.map((k) => k.artikel), chargen, bewegungen, bestellungen, positionen };
+  return {
+    artikel: KATALOG.map((k) => ({ ...k.artikel, angelegtAm: start })),
+    chargen,
+    bewegungen,
+    bestellungen,
+    positionen,
+  };
 }
 
 /** Deterministischer Zufallsgenerator (mulberry32) – gleiche Daten bei jedem Lauf. */

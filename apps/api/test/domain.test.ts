@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { abcAnalyse } from '../src/domain/abc.ts';
 import { isoDatum, plusTage, tagesbeginn, tageZwischen, wochentag } from '../src/domain/datum.ts';
-import { berechneDisposition, bestellzyklus, tagesverbrauch } from '../src/domain/disposition.ts';
+import { beobachtungstage, berechneDisposition, bestellzyklus, tagesverbrauch } from '../src/domain/disposition.ts';
 import { eanMitPruefziffer, istGueltigeEan } from '../src/domain/ean.ts';
 import { fefoReihenfolge, planeEntnahme } from '../src/domain/fefo.ts';
 import {
@@ -11,6 +11,7 @@ import {
   rabattVorschlag,
   STANDARD_RABATTREGELN,
 } from '../src/domain/mhd.ts';
+import { prognostiziereRest } from '../src/domain/prognose.ts';
 
 const HEUTE = '2026-03-10';
 
@@ -208,10 +209,48 @@ describe('Disposition', () => {
   });
 
   it('kommt mit Artikeln ohne Verkäufe zurecht', () => {
-    const d = berechneDisposition({ ...basis, tagesverbrauch: tagesverbrauch(0), bestand: 2 });
+    const d = berechneDisposition({ ...basis, tagesverbrauch: tagesverbrauch(0, 30), bestand: 2 });
     expect(d.meldebestand).toBe(6);
     expect(d.bestellmenge).toBe(4);
     expect(d.reichweiteTage).toBeNull();
+  });
+});
+
+describe('Beobachtungstage', () => {
+  it.each([
+    ['2025-01-01', 30], // lange im Sortiment
+    ['2026-02-27', 12], // seit 12 Tagen, heute eingeschlossen
+    ['2026-03-10', 7], // heute neu: mindestens eine Woche
+  ])('Artikel vom %s → %i Tage', (angelegt, tage) => {
+    expect(beobachtungstage(angelegt, HEUTE)).toBe(tage);
+  });
+});
+
+describe('Absatzprognose', () => {
+  const charge = (id: number, menge: number, tage: number | null) => ({
+    id,
+    menge,
+    mhd: tage === null ? null : plusTage(HEUTE, tage),
+    eingangsdatum: '2026-03-01',
+  });
+  const prognose = (chargen: ReturnType<typeof charge>[], proTag: number) =>
+    Object.fromEntries(prognostiziereRest(chargen, proTag, HEUTE));
+
+  it('zählt den heutigen Tag und den MHD-Tag als Verkaufstage', () => {
+    expect(prognose([charge(1, 20, 2)], 5)).toEqual({ 1: 5 }); // 3 Tage × 5 = 15 verkauft
+  });
+
+  it('verkauft spätere Chargen erst, wenn frühere leer sind', () => {
+    // 5 Tage × 4 = 20 Stück insgesamt bis zum zweiten MHD, davon gehen 8 auf die erste Charge
+    expect(prognose([charge(2, 15, 4), charge(1, 8, 2)], 4)).toEqual({ 1: 0, 2: 3 });
+  });
+
+  it('rechnet abgelaufene Ware komplett als Rest und Ware ohne MHD nie', () => {
+    expect(prognose([charge(1, 6, -1), charge(2, 9, null)], 10)).toEqual({ 1: 6, 2: 0 });
+  });
+
+  it('rechnet ohne Verkäufe mit der ganzen Menge', () => {
+    expect(prognose([charge(1, 6, 10)], 0)).toEqual({ 1: 6 });
   });
 });
 

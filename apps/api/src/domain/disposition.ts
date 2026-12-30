@@ -1,5 +1,7 @@
 // Disposition: Meldebestand und Bestellvorschlag (Bestellpunktverfahren). Siehe docs/fachlogik.md §1–3.
 
+import { tageZwischen } from './datum.ts';
+
 export const BETRACHTUNGSZEITRAUM_TAGE = 30;
 const BESTELLZYKLUS_TAGE = 7;
 
@@ -12,8 +14,19 @@ export function bestellzyklus(haltbarkeitTage: number | null): number {
   return Math.min(BESTELLZYKLUS_TAGE, Math.max(1, Math.floor(haltbarkeitTage / 3)));
 }
 
-export function tagesverbrauch(verkaufteMenge: number, tage = BETRACHTUNGSZEITRAUM_TAGE): number {
-  return tage > 0 ? verkaufteMenge / tage : 0;
+const MIN_BEOBACHTUNGSTAGE = 7;
+
+/**
+ * Auf wie viele Tage die Verkäufe verteilt werden: 30, bei neuen Artikeln nur die Tage seit der Einführung.
+ * Mindestens eine Woche, damit ein einzelner guter Tag nicht zu einer riesigen Bestellung führt.
+ */
+export function beobachtungstage(angelegtAm: string, heute: string): number {
+  const alter = tageZwischen(angelegtAm, heute) + 1;
+  return Math.min(BETRACHTUNGSZEITRAUM_TAGE, Math.max(MIN_BEOBACHTUNGSTAGE, alter));
+}
+
+export function tagesverbrauch(verkaufteMenge: number, tage: number): number {
+  return verkaufteMenge / tage;
 }
 
 export interface DispositionsEingabe {
@@ -22,6 +35,8 @@ export interface DispositionsEingabe {
   sicherheitsbestand: number;
   /** null = Artikel ohne MHD */
   haltbarkeitTage: number | null;
+  /** false = ausgelistet, wird nicht nachbestellt */
+  aktiv?: boolean;
   bestand: number;
   /** bereits bestellt, aber noch nicht geliefert */
   offeneMenge: number;
@@ -43,7 +58,7 @@ export function berechneDisposition(e: DispositionsEingabe): Disposition {
   const meldebestand = Math.ceil(e.tagesverbrauch * e.lieferzeitTage) + e.sicherheitsbestand;
   const zielbestand = Math.ceil(e.tagesverbrauch * (e.lieferzeitTage + zyklus)) + e.sicherheitsbestand;
   const verfuegbar = e.bestand + e.offeneMenge;
-  const bestellen = verfuegbar <= meldebestand;
+  const bestellen = e.aktiv !== false && verfuegbar <= meldebestand;
 
   let bestellmenge = bestellen ? Math.max(0, zielbestand - verfuegbar) : 0;
   if (e.haltbarkeitTage !== null && e.tagesverbrauch > 0) {

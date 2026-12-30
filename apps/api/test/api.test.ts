@@ -254,6 +254,47 @@ describe('Inventur', () => {
   });
 });
 
+describe('Artikel bearbeiten', () => {
+  it('ändert Stammdaten und verhindert doppelte EANs', async () => {
+    const id = await t.neuerArtikel();
+    const geaendert = { ...joghurt, ean: '4077777777776', name: 'Neuer Name', verkaufspreisCent: 129, aktiv: true };
+    const r = await anfrage('PUT', `/api/artikel/${id}`, geaendert);
+    expect(r.status).toBe(200);
+    expect(r.daten).toMatchObject({ id, name: 'Neuer Name', verkaufspreisCent: 129 });
+
+    expect((await anfrage('PUT', `/api/artikel/${id}`, { ...geaendert, ean: joghurt.ean })).status).toBe(409);
+    expect((await anfrage('PUT', '/api/artikel/9999', { ...geaendert, ean: '96385074' })).status).toBe(404);
+  });
+
+  it('schlägt ausgelistete Artikel nicht mehr zur Bestellung vor', async () => {
+    const id = await t.neuerArtikel({ sicherheitsbestand: 5 });
+    const vorgeschlagen = async () =>
+      (await anfrage('GET', '/api/bestellungen/vorschlaege')).daten.some(
+        (v: { artikelId: number }) => v.artikelId === id,
+      );
+    expect(await vorgeschlagen()).toBe(true);
+
+    const daten = { ...joghurt, ean: '4066666666666', aktiv: false };
+    expect((await anfrage('PUT', `/api/artikel/${id}`, daten)).status).toBe(200);
+    expect(await vorgeschlagen()).toBe(false);
+    const bestellung = await anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId: id, menge: 1 }] });
+    expect(bestellung.daten.fehler).toContain('ausgelistet');
+  });
+});
+
+describe('Rabattvorschlag mit Prognose', () => {
+  it('schlägt keinen Rabatt vor, wenn sich die Ware ohnehin rechtzeitig verkauft', async () => {
+    const artikelId = await t.neuerArtikel();
+    await anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 60, mhd: '2026-03-12' });
+    const eintrag = async () =>
+      (await anfrage('GET', '/api/mhd?maxTage=5')).daten.find((m: { artikelId: number }) => m.artikelId === artikelId);
+    expect(await eintrag()).toMatchObject({ prognoseRest: 60, rabattVorschlag: 30, risikoCent: 3000 });
+
+    await anfrage('POST', '/api/lager/verkauf', { artikelId, menge: 49 }); // neu im Sortiment: 49 / 7 = 7 am Tag
+    expect(await eintrag()).toMatchObject({ menge: 11, prognoseRest: 0, rabattVorschlag: 0, risikoCent: 0 });
+  });
+});
+
 describe('Testdaten', () => {
   it('ergeben im Dashboard und in der ABC-Analyse denselben Umsatz – an jedem Wochentag', async () => {
     for (const tag of ['2026-03-10', '2026-03-12', '2026-12-30']) {

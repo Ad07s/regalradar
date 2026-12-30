@@ -1,5 +1,5 @@
 // Drizzle-Schema: spiegelt migrations/0001_init.sql und liefert die TypeScript-Typen für Abfragen.
-import { date, integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
+import { boolean, date, integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core';
 
 export const artikel = pgTable('artikel', {
   id: serial('id').primaryKey(),
@@ -11,6 +11,9 @@ export const artikel = pgTable('artikel', {
   sicherheitsbestand: integer('sicherheitsbestand').notNull().default(0),
   lieferzeitTage: integer('lieferzeit_tage').notNull().default(2),
   haltbarkeitTage: integer('haltbarkeit_tage'),
+  /** false = ausgelistet: wird nicht mehr nachbestellt */
+  aktiv: boolean('aktiv').notNull().default(true),
+  angelegtAm: date('angelegt_am', { mode: 'string' }).notNull(),
 });
 
 export const charge = pgTable('charge', {
@@ -75,7 +78,6 @@ export const rabattregel = pgTable('rabattregel', {
 });
 
 export type Artikel = typeof artikel.$inferSelect;
-export type NeuerArtikel = typeof artikel.$inferInsert;
 export type Charge = typeof charge.$inferSelect;
 export type Lagerbewegung = typeof lagerbewegung.$inferSelect;
 export type Rabattregel = typeof rabattregel.$inferSelect;
