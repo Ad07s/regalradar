@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { logger } from 'hono/logger';
 import { z } from 'zod';
 import type { Db } from './db/client.ts';
@@ -174,6 +175,10 @@ export function erstelleApp({ db, jetzt = () => new Date(), log = false, fronten
 
   app.onError((err, c) => {
     if (err instanceof FachlicherFehler) return c.json({ fehler: err.message }, err.status);
+    if (err instanceof HTTPException) {
+      // z. B. ein Body, der kein gültiges JSON ist
+      return c.json({ fehler: err.status === 400 ? 'Anfrage enthält kein gültiges JSON' : err.message }, err.status);
+    }
     console.error(err);
     return c.json({ fehler: 'Interner Serverfehler' }, 500);
   });
