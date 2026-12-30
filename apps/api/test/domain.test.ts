@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { abcAnalyse } from '../src/domain/abc.ts';
+import { plusTage, tageZwischen } from '../src/domain/datum.ts';
+import { berechneDisposition, tagesverbrauch } from '../src/domain/disposition.ts';
+import { fefoReihenfolge, planeEntnahme } from '../src/domain/fefo.ts';
+import {
+  dringendsterStatus,
+  mhdStatus,
+  preisNachRabatt,
+  rabattVorschlag,
+  STANDARD_RABATTREGELN,
+} from '../src/domain/mhd.ts';
+
+const HEUTE = '2026-03-10';
+
+describe('Datum', () => {
+  it('rechnet über Monatsgrenzen und Sommerzeit hinweg', () => {
+    expect(plusTage('2026-03-28', 3)).toBe('2026-03-31');
+    expect(plusTage('2026-03-31', 1)).toBe('2026-04-01');
+    expect(tageZwischen('2026-03-28', '2026-04-02')).toBe(5);
+    expect(tageZwischen('2026-04-02', '2026-03-28')).toBe(-5);
+  });
+});
+
+describe('MHD-Status', () => {
+  it.each([
+    [plusTage(HEUTE, -1), 'abgelaufen'],
+    [HEUTE, 'kritisch'],
+    [plusTage(HEUTE, 2), 'kritisch'],
+    [plusTage(HEUTE, 3), 'bald'],
+    [plusTage(HEUTE, 5), 'bald'],
+    [plusTage(HEUTE, 6), 'ok'],
+  ])('MHD %s → %s', (mhd, erwartet) => {
+    expect(mhdStatus(mhd, HEUTE)).toBe(erwartet);
+  });
+
+  it('kennt Artikel ohne MHD', () => {
+    expect(mhdStatus(null, HEUTE)).toBe('ohne');
+  });
+
+  it('findet den dringendsten Status', () => {
+    expect(dringendsterStatus(['ok', 'bald', 'ohne'])).toBe('bald');
+    expect(dringendsterStatus(['ok', 'abgelaufen', 'kritisch'])).toBe('abgelaufen');
+    expect(dringendsterStatus([])).toBe('ohne');
+  });
+});
+
+describe('Rabattvorschlag', () => {
+  it.each([
+    [0, 50],
+    [1, 50],
+    [2, 30],
+    [3, 30],
+    [5, 20],
+    [6, 0],
+  ])('%i Resttage → %i %%', (rest, prozent) => {
+    expect(rabattVorschlag(plusTage(HEUTE, rest), HEUTE, STANDARD_RABATTREGELN)).toBe(prozent);
+  });
+
+  it('rabattiert abgelaufene Ware und Non-Food nicht', () => {
+    expect(rabattVorschlag(plusTage(HEUTE, -1), HEUTE, STANDARD_RABATTREGELN)).toBe(0);
+    expect(rabattVorschlag(null, HEUTE, STANDARD_RABATTREGELN)).toBe(0);
+  });
+
+  it('ist unabhängig von der Reihenfolge der Regeln', () => {
+    const umgedreht = [...STANDARD_RABATTREGELN].reverse();
+    expect(rabattVorschlag(plusTage(HEUTE, 1), HEUTE, umgedreht)).toBe(50);
+  });
+
+  it('rundet Preise auf ganze Cent', () => {
+    expect(preisNachRabatt(199, 30)).toBe(139);
+    expect(preisNachRabatt(195, 50)).toBe(98);
+  });
+});
+
+describe('FEFO', () => {
+  const chargen = [
+    { id: 1, menge: 5, mhd: plusTage(HEUTE, 10), eingangsdatum: '2026-03-01' },
+    { id: 2, menge: 3, mhd: plusTage(HEUTE, 2), eingangsdatum: '2026-03-05' },
+    { id: 3, menge: 4, mhd: plusTage(HEUTE, -1), eingangsdatum: '2026-02-20' },
+  ];
+
+  it('entnimmt zuerst die Charge mit dem frühesten MHD', () => {
+    const ergebnis = planeEntnahme(chargen, 4, HEUTE);
+    expect(ergebnis).toEqual({
+      ok: true,
+      entnahmen: [
+        { chargeId: 2, menge: 3 },
+        { chargeId: 1, menge: 1 },
+      ],
+    });
+  });
+
+  it('verkauft keine abgelaufene Ware', () => {
+    expect(planeEntnahme(chargen, 9, HEUTE)).toEqual({ ok: false, verfuegbar: 8 });
+  });
+
+  it('lehnt Mengen ≤ 0 ab', () => {
+    expect(planeEntnahme(chargen, 0, HEUTE).ok).toBe(false);
+  });
+
+  it('behandelt Chargen ohne MHD nach Eingangsdatum (FIFO) und zuletzt', () => {
+    const gemischt = [
+      { id: 10, menge: 1, mhd: null, eingangsdatum: '2026-03-02' },
+      { id: 11, menge: 1, mhd: null, eingangsdatum: '2026-03-01' },
+      { id: 12, menge: 1, mhd: '2026-12-01', eingangsdatum: '2026-03-09' },
+    ];
+    expect(fefoReihenfolge(gemischt).map((c) => c.id)).toEqual([12, 11, 10]);
+  });
+});
+
+describe('Disposition', () => {
+  const basis = {
+    tagesverbrauch: 4,
+    lieferzeitTage: 3,
+    sicherheitsbestand: 6,
+    haltbarkeitTage: null,
+    offeneMenge: 0,
+  };
+
+  it('berechnet Meldebestand und Zielbestand (Beispiel aus docs/fachlogik.md)', () => {
+    const d = berechneDisposition({ ...basis, bestand: 30 });
+    expect(d.meldebestand).toBe(18);
+    expect(d.zielbestand).toBe(46); // 4 × (3 + 7) + 6
+    expect(d.bestellen).toBe(false);
+    expect(d.reichweiteTage).toBe(7);
+  });
+
+  it('schlägt die Differenz zum Zielbestand vor, sobald der Meldebestand erreicht ist', () => {
+    const d = berechneDisposition({ ...basis, bestand: 18 });
+    expect(d.bestellen).toBe(true);
+    expect(d.bestellmenge).toBe(28);
+  });
+
+  it('berücksichtigt bereits bestellte Ware', () => {
+    const d = berechneDisposition({ ...basis, bestand: 10, offeneMenge: 20 });
+    expect(d.verfuegbar).toBe(30);
+    expect(d.bestellen).toBe(false);
+  });
+
+  it('bestellt bei MHD-Ware nicht mehr, als in der Haltbarkeit verkauft werden kann', () => {
+    const d = berechneDisposition({ ...basis, bestand: 0, haltbarkeitTage: 5 });
+    expect(d.bestellmenge).toBe(20); // statt 46
+  });
+
+  it('kommt mit Artikeln ohne Verkäufe zurecht', () => {
+    const d = berechneDisposition({ ...basis, tagesverbrauch: tagesverbrauch(0), bestand: 2 });
+    expect(d.meldebestand).toBe(6);
+    expect(d.bestellmenge).toBe(4);
+    expect(d.reichweiteTage).toBeNull();
+  });
+});
+
+describe('ABC-Analyse', () => {
+  it('teilt nach kumuliertem Umsatzanteil ein', () => {
+    const klassen = abcAnalyse([
+      { artikelId: 1, umsatzCent: 7000 },
+      { artikelId: 2, umsatzCent: 1500 },
+      { artikelId: 3, umsatzCent: 800 },
+      { artikelId: 4, umsatzCent: 400 },
+      { artikelId: 5, umsatzCent: 300 },
+      { artikelId: 6, umsatzCent: 0 },
+    ]);
+    // Anteile davor: 0 %, 70 %, 85 %, 93 %, 97 %
+    expect(Object.fromEntries(klassen)).toEqual({ 1: 'A', 2: 'A', 3: 'B', 4: 'B', 5: 'C', 6: 'C' });
+  });
+
+  it('gibt bei null Umsatz überall C', () => {
+    const klassen = abcAnalyse([{ artikelId: 1, umsatzCent: 0 }]);
+    expect(klassen.get(1)).toBe('C');
+  });
+});

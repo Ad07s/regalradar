@@ -1,0 +1,49 @@
+// Disposition: Meldebestand und Bestellvorschlag (Bestellpunktverfahren). Siehe docs/fachlogik.md §1–3.
+
+export const BETRACHTUNGSZEITRAUM_TAGE = 30;
+export const BESTELLZYKLUS_TAGE = 7;
+
+export function tagesverbrauch(verkaufteMenge: number, tage = BETRACHTUNGSZEITRAUM_TAGE): number {
+  return tage > 0 ? verkaufteMenge / tage : 0;
+}
+
+export interface DispositionsEingabe {
+  tagesverbrauch: number;
+  lieferzeitTage: number;
+  sicherheitsbestand: number;
+  /** null = Artikel ohne MHD */
+  haltbarkeitTage: number | null;
+  bestand: number;
+  /** bereits bestellt, aber noch nicht geliefert */
+  offeneMenge: number;
+  bestellzyklusTage?: number;
+}
+
+export interface Disposition {
+  meldebestand: number;
+  zielbestand: number;
+  verfuegbar: number;
+  /** true, wenn der verfügbare Bestand den Meldebestand erreicht oder unterschritten hat */
+  bestellen: boolean;
+  bestellmenge: number;
+  /** Reichweite des Lagerbestands in Tagen (null, wenn nichts verkauft wird) */
+  reichweiteTage: number | null;
+}
+
+export function berechneDisposition(e: DispositionsEingabe): Disposition {
+  const zyklus = e.bestellzyklusTage ?? BESTELLZYKLUS_TAGE;
+  const meldebestand = Math.ceil(e.tagesverbrauch * e.lieferzeitTage) + e.sicherheitsbestand;
+  const zielbestand = Math.ceil(e.tagesverbrauch * (e.lieferzeitTage + zyklus)) + e.sicherheitsbestand;
+  const verfuegbar = e.bestand + e.offeneMenge;
+  const bestellen = verfuegbar <= meldebestand;
+
+  let bestellmenge = bestellen ? Math.max(0, zielbestand - verfuegbar) : 0;
+  if (e.haltbarkeitTage !== null) {
+    // Nicht mehr bestellen, als innerhalb der Haltbarkeit verkauft werden kann.
+    bestellmenge = Math.min(bestellmenge, Math.ceil(e.tagesverbrauch * e.haltbarkeitTage));
+  }
+
+  const reichweiteTage = e.tagesverbrauch > 0 ? Math.floor(e.bestand / e.tagesverbrauch) : null;
+
+  return { meldebestand, zielbestand, verfuegbar, bestellen: bestellen && bestellmenge > 0, bestellmenge, reichweiteTage };
+}
