@@ -21,6 +21,7 @@
     "seed": "npm run seed -w @regalradar/api"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "^2.6.12",
     "@playwright/test": "^1.66.1",
     "concurrently": "^10.1.0",

@@ -4,8 +4,7 @@
     ".": { "entry": ["e2e/*.spec.ts"], "project": ["e2e/**/*.ts"] },
     "apps/api": { "project": ["src/**/*.ts", "test/**/*.ts"] },
     "apps/web": {
-      "project": ["src/**/*.{ts,tsx}"],
-      "ignoreDependencies": ["tailwindcss", "@fontsource-variable/archivo"]
+      "project": ["src/**/*.{ts,tsx}"]
     }
   }
 }
