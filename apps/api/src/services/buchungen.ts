@@ -6,7 +6,7 @@ import type { Charge, NeuerArtikel } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { type RegelEingabe, restTage } from '../domain/mhd.ts';
-import { FachlicherFehler, nichtGefunden } from './fehler.ts';
+import { FachlicherFehler, istDoppelt, nichtGefunden } from './fehler.ts';
 
 async function holeArtikel(db: Db, id: number) {
   const [a] = await db.select().from(artikel).where(eq(artikel.id, id));
@@ -15,10 +15,13 @@ async function holeArtikel(db: Db, id: number) {
 }
 
 export async function legeArtikelAn(db: Db, daten: Omit<NeuerArtikel, 'id'>) {
-  const [vorhanden] = await db.select({ id: artikel.id }).from(artikel).where(eq(artikel.ean, daten.ean));
-  if (vorhanden) throw new FachlicherFehler(`Ein Artikel mit EAN ${daten.ean} existiert bereits`, 409);
-  const [neu] = await db.insert(artikel).values(daten).returning();
-  return neu!;
+  try {
+    const [neu] = await db.insert(artikel).values(daten).returning();
+    return neu!;
+  } catch (fehler) {
+    if (istDoppelt(fehler)) throw new FachlicherFehler(`Ein Artikel mit EAN ${daten.ean} existiert bereits`, 409);
+    throw fehler;
+  }
 }
 
 export interface WareneingangEingabe {

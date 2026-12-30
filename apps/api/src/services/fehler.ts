@@ -10,3 +10,9 @@ export class FachlicherFehler extends Error {
 }
 
 export const nichtGefunden = (was: string) => new FachlicherFehler(`${was} nicht gefunden`, 404);
+
+/** true, wenn die Datenbank einen Datensatz wegen eines UNIQUE-Constraints abgelehnt hat (PostgreSQL-Code 23505). */
+export function istDoppelt(fehler: unknown): boolean {
+  const ursache = fehler instanceof Error ? (fehler.cause ?? fehler) : fehler;
+  return (ursache as { code?: string } | null)?.code === '23505';
+}
