@@ -1,15 +1,15 @@
 // Kleine, wiederverwendbare UI-Bausteine.
-import { useEffect, useRef, type ReactNode } from 'react';
-import { prozent } from '../lib/format.ts';
-
-export type MhdStatus = 'abgelaufen' | 'kritisch' | 'bald' | 'ok' | 'ohne';
+import { X } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
+import type { MhdEintrag } from '../lib/queries.ts';
 
 export function Seitenkopf({ titel, text, aktionen }: { titel: string; text?: ReactNode; aktionen?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <title>{`${titel} – RegalRadar`}</title>
       <div className="max-w-2xl">
-        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{titel}</h1>
-        {text && <p className="mt-1 text-grau">{text}</p>}
+        <h1 className="text-4xl leading-none sm:text-5xl">{titel}</h1>
+        {text && <p className="mt-2 text-grau">{text}</p>}
       </div>
       {aktionen && <div className="flex flex-wrap gap-2">{aktionen}</div>}
     </header>
@@ -28,10 +28,10 @@ export function Abschnitt({
   className?: string;
 }) {
   return (
-    <section className={`rounded-lg border border-linie bg-flaeche ${className}`}>
+    <section className={`relative overflow-hidden rounded-xl bg-flaeche ${className}`}>
       {titel && (
-        <div className="flex items-center justify-between gap-3 border-b border-linie px-4 py-3">
-          <h2 className="text-xl font-semibold">{titel}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linie px-5 py-3.5">
+          <h2 className="text-xl">{titel}</h2>
           {aktion}
         </div>
       )}
@@ -40,132 +40,143 @@ export function Abschnitt({
   );
 }
 
-export function Laden({ text = 'Lade Daten …' }: { text?: string }) {
+export function Laden() {
   return (
-    <p className="py-10 text-center text-grau" role="status">
-      {text}
-    </p>
+    <output className="block animate-pulse space-y-3 py-2">
+      <span className="sr-only">Daten werden geladen</span>
+      <span className="block h-10 w-2/5 rounded-lg bg-linie" />
+      <span className="block h-40 rounded-xl bg-linie/70" />
+      <span className="block h-64 rounded-xl bg-linie/50" />
+    </output>
   );
 }
 
-export function Fehlerhinweis({ fehler }: { fehler: unknown }) {
-  const text = fehler instanceof Error ? fehler.message : 'Unbekannter Fehler';
+export function Fehlerhinweis({ fehler }: { fehler: Error }) {
   return (
-    <div className="rounded-lg border border-ampel-rot/30 bg-ampel-rot/5 px-4 py-3 text-ampel-rot" role="alert">
-      {text}
+    <div className="rounded-xl bg-rot-hell px-5 py-4 text-rot" role="alert">
+      <strong className="block">Das hat nicht geklappt</strong>
+      {fehler.message}
     </div>
   );
 }
 
 export function Leer({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-10 text-center text-grau">{children}</div>;
+  return <p className="mx-auto max-w-md px-5 py-10 text-center text-grau">{children}</p>;
 }
 
-const STATUS_STIL: Record<MhdStatus, { text: string; klasse: string; punkt: string }> = {
-  abgelaufen: { text: 'Abgelaufen', klasse: 'bg-ampel-rot text-white', punkt: 'bg-white' },
-  kritisch: { text: 'Kritisch', klasse: 'bg-ampel-rot/10 text-ampel-rot', punkt: 'bg-ampel-rot' },
-  bald: { text: 'Bald', klasse: 'bg-ampel-gelb/10 text-ampel-gelb', punkt: 'bg-ampel-gelb' },
-  ok: { text: 'OK', klasse: 'bg-ampel-gruen/10 text-ampel-gruen', punkt: 'bg-ampel-gruen' },
-  ohne: { text: 'Kein MHD', klasse: 'bg-papier text-ampel-grau', punkt: 'bg-ampel-grau' },
+type MhdStatus = MhdEintrag['status'];
+const STATUS: Record<MhdStatus, { text: string; stil: string }> = {
+  abgelaufen: { text: 'Abgelaufen', stil: 'bg-rot-hell text-rot' },
+  kritisch: { text: 'Kritisch', stil: 'bg-rot-hell text-rot' },
+  bald: { text: 'Bald', stil: 'bg-orange-hell text-orange' },
+  ok: { text: 'In Ordnung', stil: 'bg-gruen-hell text-gruen' },
+  ohne: { text: 'Kein MHD', stil: 'bg-vertieft text-grau' },
 };
 
 export function StatusMarke({ status }: { status: MhdStatus }) {
-  const s = STATUS_STIL[status];
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${s.klasse}`}
-    >
-      <span className={`size-1.5 rounded-full ${s.punkt}`} aria-hidden />
-      {s.text}
-    </span>
-  );
+  const { text, stil } = STATUS[status];
+  return <Marke stil={stil}>{text}</Marke>;
 }
 
-const ABC_STIL = {
-  A: 'bg-tinte text-white',
-  B: 'bg-regal-hell text-regal',
-  C: 'bg-papier text-grau border border-linie',
-};
+export function Marke({ stil, children }: { stil: string; children: ReactNode }) {
+  return <span className={`rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap ${stil}`}>{children}</span>;
+}
+
+const ABC_STIL = { A: 'bg-primaer text-white', B: 'bg-akzent-hell text-akzent', C: 'bg-vertieft text-grau' };
 
 export function AbcMarke({ klasse }: { klasse: 'A' | 'B' | 'C' }) {
   return (
-    <span
-      className={`inline-grid size-6 place-items-center rounded font-schild text-sm font-bold ${ABC_STIL[klasse]}`}
-      title={`ABC-Klasse ${klasse}`}
-    >
+    <span className={`inline-grid size-6 place-items-center rounded text-sm schmal ${ABC_STIL[klasse]}`}>
+      <span className="sr-only">Klasse </span>
       {klasse}
     </span>
   );
 }
 
-/** Der gelbe „Reduziert“-Aufkleber – das Erkennungszeichen der App. */
-export function RabattAufkleber({ prozent: p, klein = false }: { prozent: number; klein?: boolean }) {
-  if (p <= 0) return null;
+/** Der gelbe Aufkleber für reduzierte Ware. */
+export function RabattAufkleber({ prozent }: { prozent: number }) {
+  if (prozent <= 0) return null;
   return (
-    <span
-      className={`inline-block -rotate-3 bg-etikett font-schild font-bold leading-none text-tinte shadow-[1px_1px_0_#1b243033] ${
-        klein ? 'rounded-sm px-1.5 py-0.5 text-sm' : 'rounded px-2 py-1 text-base'
-      }`}
-    >
-      −{p} %
+    <span className="inline-block rounded-sm bg-etikett px-1.5 py-0.5 text-sm leading-tight whitespace-nowrap text-etikett-tinte schmal">
+      −{prozent} %
     </span>
   );
 }
 
-export function Kennzahl({
-  wert,
+/** Auswahl aus wenigen Möglichkeiten, z. B. Filter oder Zeitraum. */
+export function Umschalter<T extends string | number>({
   name,
-  hinweis,
-  hervorheben = false,
+  optionen,
+  wert,
+  onWechsel,
 }: {
-  wert: ReactNode;
   name: string;
-  hinweis?: ReactNode;
-  hervorheben?: boolean;
+  optionen: readonly { wert: T; text: string; zahl?: number }[];
+  wert: T;
+  onWechsel: (wert: T) => void;
 }) {
   return (
-    <div className={`px-4 py-3 ${hervorheben ? 'bg-etikett/25' : ''}`}>
-      <div className="font-schild text-3xl font-bold tabular-nums">{wert}</div>
-      <div className="text-sm text-grau">{name}</div>
-      {hinweis && <div className="mt-0.5 text-xs text-grau">{hinweis}</div>}
-    </div>
+    <fieldset className="flex flex-wrap gap-1.5">
+      <legend className="sr-only">{name}</legend>
+      {optionen.map((o) => (
+        <button
+          key={o.wert}
+          type="button"
+          aria-pressed={o.wert === wert}
+          onClick={() => onWechsel(o.wert)}
+          className="min-h-9 rounded-md px-3 text-sm font-medium text-grau hover:bg-flaeche hover:text-tinte aria-pressed:bg-tinte aria-pressed:text-grund"
+        >
+          {o.text}
+          {o.zahl !== undefined && <span className="ml-1.5 tabular-nums opacity-70">{o.zahl}</span>}
+        </button>
+      ))}
+    </fieldset>
   );
 }
 
-export function Quote({ anteil }: { anteil: number }) {
-  return <>{prozent(anteil)}</>;
-}
-
-/** Modaler Dialog auf Basis des nativen <dialog>-Elements (Fokus und Esc gibt es geschenkt). */
+/** Modaler Dialog auf Basis des nativen <dialog>-Elements: Fokusfalle und Esc bringt der Browser mit. */
 export function Dialog({
   offen,
   titel,
   onSchliessen,
   children,
+  breit = false,
 }: {
   offen: boolean;
   titel: string;
   onSchliessen: () => void;
   children: ReactNode;
+  breit?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titelId = useId();
   useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (offen && !d.open) d.showModal();
-    if (!offen && d.open) d.close();
+    if (offen) ref.current?.showModal();
+    else ref.current?.close();
   }, [offen]);
 
   return (
     <dialog
       ref={ref}
+      aria-labelledby={titelId}
       onClose={onSchliessen}
-      onClick={(e) => e.target === ref.current && onSchliessen()}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-lg border border-linie bg-flaeche p-0 text-tinte backdrop:bg-tinte/40"
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded-xl bg-flaeche text-tinte ${breit ? 'max-w-3xl' : 'max-w-lg'}`}
     >
       {offen && (
-        <div className="p-5">
-          <h2 className="mb-4 text-2xl font-bold">{titel}</h2>
+        <div className="p-5 sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <h2 id={titelId} className="text-2xl leading-tight">
+              {titel}
+            </h2>
+            <button
+              type="button"
+              onClick={onSchliessen}
+              className="-m-1.5 rounded-md p-1.5 text-grau hover:bg-vertieft hover:text-tinte"
+              aria-label="Schließen"
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
           {children}
         </div>
       )}
@@ -173,9 +184,53 @@ export function Dialog({
   );
 }
 
-export function Feld({ name, children, hinweis }: { name: string; children: ReactNode; hinweis?: string }) {
+/** Rückfrage vor Aktionen, die man nicht rückgängig machen kann. */
+export function Rueckfrage({
+  offen,
+  titel,
+  children,
+  bestaetigen,
+  laeuft,
+  onBestaetigt,
+  onSchliessen,
+}: {
+  offen: boolean;
+  titel: string;
+  children: ReactNode;
+  bestaetigen: string;
+  laeuft: boolean;
+  onBestaetigt: () => void;
+  onSchliessen: () => void;
+}) {
   return (
-    <label className="block">
+    <Dialog offen={offen} titel={titel} onSchliessen={onSchliessen}>
+      <div className="text-grau">{children}</div>
+      <div className="mt-6 flex justify-end gap-2">
+        <button type="button" className="knopf-sekundaer" onClick={onSchliessen}>
+          Abbrechen
+        </button>
+        <button type="button" className="knopf-gefahr" onClick={onBestaetigt} disabled={laeuft}>
+          {bestaetigen}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
+export function Feld({
+  name,
+  children,
+  hinweis,
+  className = '',
+}: {
+  name: string;
+  children: ReactNode;
+  hinweis?: string;
+  className?: string;
+}) {
+  return (
+    // biome-ignore lint/a11y/noLabelWithoutControl: Das Eingabefeld steckt in children.
+    <label className={`block ${className}`}>
       <span className="feldname">{name}</span>
       {children}
       {hinweis && <span className="mt-1 block text-xs text-grau">{hinweis}</span>}
