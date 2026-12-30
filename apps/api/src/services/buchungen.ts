@@ -1,8 +1,8 @@
 // Schreibende Vorgänge im Lager: Wareneingang, Verkauf, Rabatt, Abschrift.
 // Jede Bestandsänderung erzeugt zusätzlich eine Lagerbewegung (Buchungsjournal).
-import { and, eq, gt, gte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, gte, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import type { NeuerArtikel } from '../db/schema.ts';
+import type { Charge, NeuerArtikel } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { type RegelEingabe, restTage } from '../domain/mhd.ts';
@@ -103,38 +103,39 @@ export async function setzeRabatt(db: Db, chargeId: number, rabattProzent: numbe
 /** Schreibt eine Charge ganz oder teilweise ab (z. B. MHD abgelaufen, beschädigt). */
 export async function schreibeAb(db: Db, chargeId: number, e: { menge?: number; grund: string }, jetzt: Date) {
   return db.transaction(async (tx) => {
-    const [c] = await tx.select().from(charge).where(eq(charge.id, chargeId));
+    const [c] = await tx.select().from(charge).where(eq(charge.id, chargeId)).for('update');
     if (!c) throw nichtGefunden('Charge');
+    if (c.menge === 0) throw new FachlicherFehler('Diese Charge ist bereits leer', 409);
     const menge = e.menge ?? c.menge;
-    if (menge <= 0 || menge > c.menge) {
-      throw new FachlicherFehler(`Abschriftmenge muss zwischen 1 und ${c.menge} liegen`);
-    }
-    await tx
-      .update(charge)
-      .set({ menge: c.menge - menge })
-      .where(eq(charge.id, chargeId));
-    await tx.insert(lagerbewegung).values({
-      artikelId: c.artikelId,
-      chargeId,
-      typ: 'ABSCHRIFT',
-      menge,
-      grund: e.grund,
-      zeitpunkt: jetzt,
-    });
+    if (menge > c.menge) throw new FachlicherFehler(`Abschriftmenge muss zwischen 1 und ${c.menge} liegen`);
+    await bucheAbschrift(tx, c, menge, e.grund, jetzt);
     return { chargeId, menge };
   });
 }
 
-/** Schreibt alle abgelaufenen Chargen auf einmal ab. Liefert die Anzahl der Chargen. */
+/** Schreibt alle abgelaufenen Chargen in einer Transaktion ab: entweder alle oder keine. */
 export async function schreibeAbgelaufeneAb(db: Db, heute: string, jetzt: Date) {
-  const abgelaufen = await db
-    .select()
-    .from(charge)
-    .where(and(gt(charge.menge, 0), sql`${charge.mhd} < ${heute}`));
-  for (const c of abgelaufen) {
-    await schreibeAb(db, c.id, { grund: 'MHD abgelaufen' }, jetzt);
-  }
-  return { anzahlChargen: abgelaufen.length, menge: abgelaufen.reduce((s, c) => s + c.menge, 0) };
+  return db.transaction(async (tx) => {
+    const abgelaufen = await tx
+      .select()
+      .from(charge)
+      .where(and(gt(charge.menge, 0), lt(charge.mhd, heute)))
+      .orderBy(asc(charge.id))
+      .for('update');
+    for (const c of abgelaufen) await bucheAbschrift(tx, c, c.menge, 'MHD abgelaufen', jetzt);
+    return { anzahlChargen: abgelaufen.length, menge: abgelaufen.reduce((s, c) => s + c.menge, 0) };
+  });
+}
+
+/** Verringert eine (gesperrte) Charge und schreibt die Abschrift ins Journal. */
+async function bucheAbschrift(tx: Db, c: Charge, menge: number, grund: string, jetzt: Date) {
+  await tx
+    .update(charge)
+    .set({ menge: c.menge - menge })
+    .where(eq(charge.id, c.id));
+  await tx
+    .insert(lagerbewegung)
+    .values({ artikelId: c.artikelId, chargeId: c.id, typ: 'ABSCHRIFT', menge, grund, zeitpunkt: jetzt });
 }
 
 export async function ersetzeRabattregeln(db: Db, regeln: RegelEingabe[]) {
