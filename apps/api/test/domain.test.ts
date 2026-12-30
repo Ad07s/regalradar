@@ -162,6 +162,25 @@ describe('Disposition', () => {
     expect(d.bestellmenge).toBe(20); // statt 46
   });
 
+  it('zieht bei MHD-Ware den Restbestand ab, der wegen FEFO zuerst verkauft wird', () => {
+    // 14 verfügbar, bis zur Lieferung gehen 4 weg → 10 ältere Stück werden vor der neuen Ware verkauft
+    const d = berechneDisposition({
+      tagesverbrauch: 4,
+      lieferzeitTage: 1,
+      sicherheitsbestand: 10,
+      haltbarkeitTage: 5,
+      bestand: 14,
+      offeneMenge: 0,
+    });
+    expect(d.bestellmenge).toBe(10); // 4 × 5 − 10
+  });
+
+  it('schlägt auch neue MHD-Artikel ohne Verkäufe vor (bis zum Sicherheitsbestand)', () => {
+    const d = berechneDisposition({ ...basis, tagesverbrauch: 0, bestand: 0, haltbarkeitTage: 5 });
+    expect(d.bestellen).toBe(true);
+    expect(d.bestellmenge).toBe(6);
+  });
+
   it('kommt mit Artikeln ohne Verkäufe zurecht', () => {
     const d = berechneDisposition({ ...basis, tagesverbrauch: tagesverbrauch(0), bestand: 2 });
     expect(d.meldebestand).toBe(6);

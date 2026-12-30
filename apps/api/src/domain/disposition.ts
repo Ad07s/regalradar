@@ -38,9 +38,12 @@ export function berechneDisposition(e: DispositionsEingabe): Disposition {
   const bestellen = verfuegbar <= meldebestand;
 
   let bestellmenge = bestellen ? Math.max(0, zielbestand - verfuegbar) : 0;
-  if (e.haltbarkeitTage !== null) {
-    // Nicht mehr bestellen, als innerhalb der Haltbarkeit verkauft werden kann.
-    bestellmenge = Math.min(bestellmenge, Math.ceil(e.tagesverbrauch * e.haltbarkeitTage));
+  if (e.haltbarkeitTage !== null && e.tagesverbrauch > 0) {
+    // Nur so viel bestellen, wie nach der Lieferung innerhalb der Haltbarkeit verkauft wird. Was dann noch
+    // an älterer Ware im Regal steht, geht wegen FEFO zuerst weg und zählt deshalb mit.
+    const restBeiLieferung = Math.max(0, verfuegbar - e.tagesverbrauch * e.lieferzeitTage);
+    const verkaufbar = Math.ceil(e.tagesverbrauch * e.haltbarkeitTage - restBeiLieferung);
+    bestellmenge = Math.min(bestellmenge, Math.max(0, verkaufbar));
   }
 
   const reichweiteTage = e.tagesverbrauch > 0 ? Math.floor(e.bestand / e.tagesverbrauch) : null;

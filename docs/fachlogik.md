@@ -29,7 +29,14 @@ Bestellmenge = Zielbestand − verfügbarer Bestand
 
 Der Bestellzyklus ist 7 Tage (einmal pro Woche wird bestellt). So reicht die Ware bis zur nächsten Lieferung.
 
-**Bei MHD-Artikeln** wird die Bestellmenge zusätzlich begrenzt: Wir bestellen höchstens so viel, wie wir innerhalb der Haltbarkeit verkaufen können (`Tagesverbrauch × Haltbarkeit`). Sonst bestellen wir uns die Abschrift von morgen.
+**Bei MHD-Artikeln** wird die Bestellmenge zusätzlich begrenzt: Wir bestellen höchstens so viel, wie wir innerhalb der Haltbarkeit verkaufen können. Sonst bestellen wir uns die Abschrift von morgen.
+
+```
+Restbestand bei Lieferung = max(0, verfügbarer Bestand − Tagesverbrauch × Lieferzeit)
+Obergrenze                = Tagesverbrauch × Haltbarkeit − Restbestand bei Lieferung
+```
+
+Der Restbestand wird abgezogen, weil ältere Ware wegen FEFO zuerst verkauft wird – die neue Ware muss so lange warten.
 
 ## 4. FEFO – First Expired, First Out
 
