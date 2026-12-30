@@ -1,0 +1,33 @@
+# Startet RegalRadar mit einer echten PostgreSQL-Datenbank.
+#   docker compose up --build      → App auf http://localhost:3000
+#   docker compose up db           → nur die Datenbank (für lokale Entwicklung mit DATABASE_URL)
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: regalradar
+      POSTGRES_PASSWORD: regalradar
+      POSTGRES_DB: regalradar
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdaten:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U regalradar']
+      interval: 3s
+      retries: 10
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://regalradar:regalradar@db:5432/regalradar
+      TZ: Europe/Berlin
+    ports:
+      - '3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdaten:

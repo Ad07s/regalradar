@@ -1,5 +1,7 @@
 // Hono-App mit allen REST-Routen unter /api.
 // Der exportierte Typ `AppType` wird im Frontend für den typsicheren RPC-Client genutzt (ADR 0003).
+import { join } from 'node:path';
+import { serveStatic } from '@hono/node-server/serve-static';
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
 import { logger } from 'hono/logger';
@@ -25,6 +27,8 @@ export interface AppAbhaengigkeiten {
   /** Uhr – in Tests austauschbar, damit „heute“ fest steht. */
   jetzt?: () => Date;
   log?: boolean;
+  /** Ordner mit dem gebauten Frontend (apps/web/dist). Wird in Produktion mit ausgeliefert. */
+  frontendOrdner?: string;
 }
 
 type Env = { Variables: { db: Db; jetzt: Date; heute: string } };
@@ -137,7 +141,7 @@ const routes = new Hono<Env>()
 
 export type AppType = typeof routes;
 
-export function erstelleApp({ db, jetzt = () => new Date(), log = false }: AppAbhaengigkeiten) {
+export function erstelleApp({ db, jetzt = () => new Date(), log = false, frontendOrdner }: AppAbhaengigkeiten) {
   const app = new Hono<Env>();
   if (log) app.use(logger());
 
@@ -156,6 +160,14 @@ export function erstelleApp({ db, jetzt = () => new Date(), log = false }: AppAb
   });
 
   app.route('/api', routes);
+
+  if (frontendOrdner) {
+    app.use('/assets/*', serveStatic({ root: frontendOrdner }));
+    app.use('/favicon.svg', serveStatic({ root: frontendOrdner }));
+    // Single-Page-App: alle anderen Pfade (außer /api) liefern index.html, React Router übernimmt.
+    app.get('*', async (c, next) => (c.req.path.startsWith('/api') ? next() : serveStatic({ path: join(frontendOrdner, 'index.html') })(c, next)));
+  }
+
   app.notFound((c) => c.json({ fehler: 'Route nicht gefunden' }, 404));
   return app;
 }
