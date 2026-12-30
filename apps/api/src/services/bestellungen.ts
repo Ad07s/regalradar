@@ -24,7 +24,9 @@ export async function ladeBestellvorschlaege(db: Db, heute: string) {
       vorschlag: u.disposition.bestellmenge,
       einkaufspreisCent: u.einkaufspreisCent,
     }))
-    .sort((a, b) => (a.reichweiteTage ?? Infinity) - (b.reichweiteTage ?? Infinity) || a.name.localeCompare(b.name, 'de'));
+    .sort(
+      (a, b) => (a.reichweiteTage ?? Infinity) - (b.reichweiteTage ?? Infinity) || a.name.localeCompare(b.name, 'de'),
+    );
 }
 
 export async function ladeBestellungen(db: Db) {
@@ -87,7 +89,11 @@ export async function liefereBestellung(db: Db, id: number, heute: string, jetzt
     if (kopf.status !== 'OFFEN') throw new FachlicherFehler('Diese Bestellung wurde bereits geliefert', 409);
 
     const positionen = await tx
-      .select({ artikelId: bestellposition.artikelId, menge: bestellposition.menge, haltbarkeitTage: artikel.haltbarkeitTage })
+      .select({
+        artikelId: bestellposition.artikelId,
+        menge: bestellposition.menge,
+        haltbarkeitTage: artikel.haltbarkeitTage,
+      })
       .from(bestellposition)
       .innerJoin(artikel, eq(artikel.id, bestellposition.artikelId))
       .where(eq(bestellposition.bestellungId, id));

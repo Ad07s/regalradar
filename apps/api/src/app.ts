@@ -9,7 +9,12 @@ import { z } from 'zod';
 import type { Db } from './db/client.ts';
 import { isoDatum } from './domain/datum.ts';
 import { ladeArtikelDetail, ladeMhdListe, ladeRegeln, ladeUebersicht } from './services/bestand.ts';
-import { ladeBestellungen, ladeBestellvorschlaege, legeBestellungAn, liefereBestellung } from './services/bestellungen.ts';
+import {
+  ladeBestellungen,
+  ladeBestellvorschlaege,
+  legeBestellungAn,
+  liefereBestellung,
+} from './services/bestellungen.ts';
 import {
   bucheVerkauf,
   bucheWareneingang,
@@ -41,7 +46,10 @@ const validiere = <Ziel extends 'json' | 'param' | 'query', S extends z.ZodType>
     if (!ergebnis.success) {
       const erste = ergebnis.error.issues[0];
       const feld = erste?.path.join('.');
-      return c.json({ fehler: `Ungültige Eingabe${feld ? ` bei „${feld}“` : ''}: ${erste?.message ?? ''}`.trim() }, 400);
+      return c.json(
+        { fehler: `Ungültige Eingabe${feld ? ` bei „${feld}“` : ''}: ${erste?.message ?? ''}`.trim() },
+        400,
+      );
     }
   });
 
@@ -67,7 +75,9 @@ const artikelRoutes = new Hono<Env>()
   .get('/:id', validiere('param', idParam), async (c) =>
     c.json(await ladeArtikelDetail(c.var.db, c.req.valid('param').id, c.var.heute)),
   )
-  .post('/', validiere('json', artikelSchema), async (c) => c.json(await legeArtikelAn(c.var.db, c.req.valid('json')), 201));
+  .post('/', validiere('json', artikelSchema), async (c) =>
+    c.json(await legeArtikelAn(c.var.db, c.req.valid('json')), 201),
+  );
 
 const lagerRoutes = new Hono<Env>()
   .post(
@@ -95,7 +105,9 @@ const mhdRoutes = new Hono<Env>()
     validiere('json', z.object({ menge: menge.optional(), grund: z.string().trim().min(2).max(100) })),
     async (c) => c.json(await schreibeAb(c.var.db, c.req.valid('param').id, c.req.valid('json'), c.var.jetzt)),
   )
-  .post('/abgelaufene-abschreiben', async (c) => c.json(await schreibeAbgelaufeneAb(c.var.db, c.var.heute, c.var.jetzt)));
+  .post('/abgelaufene-abschreiben', async (c) =>
+    c.json(await schreibeAbgelaufeneAb(c.var.db, c.var.heute, c.var.jetzt)),
+  );
 
 const rabattregelRoutes = new Hono<Env>()
   .get('/', async (c) => c.json(await ladeRegeln(c.var.db)))
@@ -105,7 +117,9 @@ const rabattregelRoutes = new Hono<Env>()
       'json',
       z.object({
         regeln: z
-          .array(z.object({ maxRestTage: z.number().int().min(0).max(30), rabattProzent: z.number().int().min(1).max(90) }))
+          .array(
+            z.object({ maxRestTage: z.number().int().min(0).max(30), rabattProzent: z.number().int().min(1).max(90) }),
+          )
           .max(10),
       }),
     ),
@@ -122,7 +136,12 @@ const bestellRoutes = new Hono<Env>()
     '/',
     validiere(
       'json',
-      z.object({ positionen: z.array(z.object({ artikelId: z.number().int().positive(), menge })).min(1).max(200) }),
+      z.object({
+        positionen: z
+          .array(z.object({ artikelId: z.number().int().positive(), menge }))
+          .min(1)
+          .max(200),
+      }),
     ),
     async (c) => c.json(await legeBestellungAn(c.var.db, c.req.valid('json').positionen, c.var.jetzt), 201),
   )
@@ -165,7 +184,9 @@ export function erstelleApp({ db, jetzt = () => new Date(), log = false, fronten
     app.use('/assets/*', serveStatic({ root: frontendOrdner }));
     app.use('/favicon.svg', serveStatic({ root: frontendOrdner }));
     // Single-Page-App: alle anderen Pfade (außer /api) liefern index.html, React Router übernimmt.
-    app.get('*', async (c, next) => (c.req.path.startsWith('/api') ? next() : serveStatic({ path: join(frontendOrdner, 'index.html') })(c, next)));
+    app.get('*', async (c, next) =>
+      c.req.path.startsWith('/api') ? next() : serveStatic({ path: join(frontendOrdner, 'index.html') })(c, next),
+    );
   }
 
   app.notFound((c) => c.json({ fehler: 'Route nicht gefunden' }, 404));

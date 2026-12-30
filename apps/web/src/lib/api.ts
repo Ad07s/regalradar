@@ -16,7 +16,8 @@ export class ApiFehler extends Error {
 }
 
 /** Erfolgreiche Antwortdaten eines Hono-Client-Aufrufs (nur 2xx-Antworten). */
-type Erfolg<R> = R extends ClientResponse<infer D, infer S, infer _F> ? (S extends SuccessStatusCode ? D : never) : never;
+type Erfolg<R> =
+  R extends ClientResponse<infer D, infer S, infer _F> ? (S extends SuccessStatusCode ? D : never) : never;
 
 /**
  * Führt eine Anfrage aus, wirft bei Fehlern einen `ApiFehler` mit der Meldung des Backends

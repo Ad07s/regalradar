@@ -28,7 +28,10 @@ export function HeuteSeite() {
     },
     {
       anzahl: k.chargenKritisch,
-      text: k.chargenKritisch === 1 ? 'Charge läuft in den nächsten 2 Tagen ab' : 'Chargen laufen in den nächsten 2 Tagen ab',
+      text:
+        k.chargenKritisch === 1
+          ? 'Charge läuft in den nächsten 2 Tagen ab'
+          : 'Chargen laufen in den nächsten 2 Tagen ab',
       detail: 'Rabatt setzen, damit sie noch verkauft werden',
       ziel: '/mhd?filter=kritisch',
       aktion: 'Rabatte prüfen',
@@ -44,7 +47,8 @@ export function HeuteSeite() {
     },
     {
       anzahl: k.offeneBestellungen,
-      text: k.offeneBestellungen === 1 ? 'Bestellung ist noch nicht eingebucht' : 'Bestellungen sind noch nicht eingebucht',
+      text:
+        k.offeneBestellungen === 1 ? 'Bestellung ist noch nicht eingebucht' : 'Bestellungen sind noch nicht eingebucht',
       detail: 'Bei Ankunft der Ware die Lieferung einbuchen',
       ziel: '/nachbestellen#bestellungen',
       aktion: 'Lieferungen ansehen',
@@ -95,8 +99,16 @@ export function HeuteSeite() {
       <Abschnitt className="mb-6">
         <div className="grid grid-cols-2 divide-linie md:grid-cols-4 md:divide-x [&>*]:border-linie max-md:[&>*:nth-child(-n+2)]:border-b">
           <Kennzahl wert={euroGerundet(k.umsatzCent)} name="Umsatz" />
-          <Kennzahl wert={euroGerundet(k.bestandswertCent)} name="Bestandswert heute" hinweis={`${k.artikelAnzahl} Artikel, zu Einkaufspreisen`} />
-          <Kennzahl wert={euroGerundet(k.abschriftCent)} name="Abgeschrieben" hinweis={`Abschriftquote ${prozent(k.abschriftquote)}`} />
+          <Kennzahl
+            wert={euroGerundet(k.bestandswertCent)}
+            name="Bestandswert heute"
+            hinweis={`${k.artikelAnzahl} Artikel, zu Einkaufspreisen`}
+          />
+          <Kennzahl
+            wert={euroGerundet(k.abschriftCent)}
+            name="Abgeschrieben"
+            hinweis={`Abschriftquote ${prozent(k.abschriftquote)}`}
+          />
           <Kennzahl
             wert={euroGerundet(k.gerettetCent)}
             name="Durch Rabatte gerettet"
@@ -112,8 +124,20 @@ export function HeuteSeite() {
             <ResponsiveContainer>
               <BarChart data={verlauf} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke={FARBE.linie} />
-                <XAxis dataKey="tag" tick={{ fontSize: 11, fill: FARBE.grau }} interval={4} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: FARBE.grau }} tickFormatter={(v: number) => `${v} €`} width={52} axisLine={false} tickLine={false} />
+                <XAxis
+                  dataKey="tag"
+                  tick={{ fontSize: 11, fill: FARBE.grau }}
+                  interval={4}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: FARBE.grau }}
+                  tickFormatter={(v: number) => `${v} €`}
+                  width={52}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <Tooltip formatter={(v) => euro(Number(v) * 100)} cursor={{ fill: '#e7edf8' }} />
                 <Bar isAnimationActive={false} dataKey="Umsatz" fill={FARBE.regal} radius={[2, 2, 0, 0]} />
               </BarChart>
@@ -125,10 +149,26 @@ export function HeuteSeite() {
             <ResponsiveContainer>
               <BarChart data={verlauf} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid vertical={false} stroke={FARBE.linie} />
-                <XAxis dataKey="tag" tick={{ fontSize: 11, fill: FARBE.grau }} interval={6} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: FARBE.grau }} tickFormatter={(v: number) => `${v} €`} width={44} axisLine={false} tickLine={false} />
+                <XAxis
+                  dataKey="tag"
+                  tick={{ fontSize: 11, fill: FARBE.grau }}
+                  interval={6}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: FARBE.grau }}
+                  tickFormatter={(v: number) => `${v} €`}
+                  width={44}
+                  axisLine={false}
+                  tickLine={false}
+                />
                 <Tooltip formatter={(v) => euro(Number(v) * 100)} cursor={{ fill: '#e7edf8' }} />
-                <Legend iconType="square" wrapperStyle={{ fontSize: 12 }} formatter={(wert) => <span style={{ color: FARBE.grau }}>{wert}</span>} />
+                <Legend
+                  iconType="square"
+                  wrapperStyle={{ fontSize: 12 }}
+                  formatter={(wert) => <span style={{ color: FARBE.grau }}>{wert}</span>}
+                />
                 <Bar isAnimationActive={false} dataKey="Durch Rabatt gerettet" stackId="a" fill={FARBE.etikett} />
                 <Bar isAnimationActive={false} dataKey="Abgeschrieben" stackId="a" fill={FARBE.rot} />
               </BarChart>
@@ -186,7 +226,11 @@ function AbcVerteilung({ abc }: { abc: Record<'A' | 'B' | 'C', { anzahl: number;
       <div className="mb-1 text-sm text-grau">{name}</div>
       <div className="flex h-9 overflow-hidden rounded">
         {werte.map(({ k, anteil }) => (
-          <div key={k} className={`grid place-items-center font-schild text-sm font-bold ${farbe[k]}`} style={{ width: `${anteil * 100}%` }}>
+          <div
+            key={k}
+            className={`grid place-items-center font-schild text-sm font-bold ${farbe[k]}`}
+            style={{ width: `${anteil * 100}%` }}
+          >
             {anteil >= 0.08 && `${k} ${prozent(anteil)}`}
           </div>
         ))}
@@ -199,7 +243,8 @@ function AbcVerteilung({ abc }: { abc: Record<'A' | 'B' | 'C', { anzahl: number;
       <Balken name="Anteil am Sortiment" werte={klassen.map((k) => ({ k, anteil: abc[k].anzahl / anzahl }))} />
       <Balken name="Anteil am Umsatz" werte={klassen.map((k) => ({ k, anteil: abc[k].umsatzCent / umsatz }))} />
       <p className="text-sm text-grau">
-        {abc.A.anzahl} A-Artikel bringen {prozent(abc.A.umsatzCent / umsatz)} des Umsatzes. Bei ihnen darf das Regal nie leer sein.
+        {abc.A.anzahl} A-Artikel bringen {prozent(abc.A.umsatzCent / umsatz)} des Umsatzes. Bei ihnen darf das Regal nie
+        leer sein.
       </p>
     </div>
   );

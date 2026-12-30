@@ -15,7 +15,12 @@ export function datum(iso: string, mitJahr = false): string {
 }
 
 export function zeitpunkt(iso: string): string {
-  return new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleString('de-DE', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 }
 
 export function restTageText(rest: number): string {

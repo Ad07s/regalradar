@@ -10,10 +10,16 @@ import { NichtGefundenSeite } from './pages/NichtGefundenSeite.tsx';
 // Seiten werden erst geladen, wenn man sie öffnet (kleineres erstes Bundle).
 const HeuteSeite = lazy(() => import('./pages/HeuteSeite.tsx').then((m) => ({ default: m.HeuteSeite })));
 const BestandSeite = lazy(() => import('./pages/BestandSeite.tsx').then((m) => ({ default: m.BestandSeite })));
-const ArtikelDetailSeite = lazy(() => import('./pages/ArtikelDetailSeite.tsx').then((m) => ({ default: m.ArtikelDetailSeite })));
+const ArtikelDetailSeite = lazy(() =>
+  import('./pages/ArtikelDetailSeite.tsx').then((m) => ({ default: m.ArtikelDetailSeite })),
+);
 const MhdSeite = lazy(() => import('./pages/MhdSeite.tsx').then((m) => ({ default: m.MhdSeite })));
-const NachbestellenSeite = lazy(() => import('./pages/NachbestellenSeite.tsx').then((m) => ({ default: m.NachbestellenSeite })));
-const WareneingangSeite = lazy(() => import('./pages/WareneingangSeite.tsx').then((m) => ({ default: m.WareneingangSeite })));
+const NachbestellenSeite = lazy(() =>
+  import('./pages/NachbestellenSeite.tsx').then((m) => ({ default: m.NachbestellenSeite })),
+);
+const WareneingangSeite = lazy(() =>
+  import('./pages/WareneingangSeite.tsx').then((m) => ({ default: m.WareneingangSeite })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: true } },

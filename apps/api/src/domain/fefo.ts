@@ -13,9 +13,7 @@ export interface Entnahme {
   menge: number;
 }
 
-export type EntnahmeErgebnis =
-  | { ok: true; entnahmen: Entnahme[] }
-  | { ok: false; verfuegbar: number };
+export type EntnahmeErgebnis = { ok: true; entnahmen: Entnahme[] } | { ok: false; verfuegbar: number };
 
 /** Sortiert Chargen in Entnahmereihenfolge: frühestes MHD zuerst, ohne MHD zuletzt, dann ältester Eingang. */
 export function fefoReihenfolge<T extends ChargeFuerEntnahme>(chargen: T[]): T[] {

@@ -45,5 +45,12 @@ export function berechneDisposition(e: DispositionsEingabe): Disposition {
 
   const reichweiteTage = e.tagesverbrauch > 0 ? Math.floor(e.bestand / e.tagesverbrauch) : null;
 
-  return { meldebestand, zielbestand, verfuegbar, bestellen: bestellen && bestellmenge > 0, bestellmenge, reichweiteTage };
+  return {
+    meldebestand,
+    zielbestand,
+    verfuegbar,
+    bestellen: bestellen && bestellmenge > 0,
+    bestellmenge,
+    reichweiteTage,
+  };
 }

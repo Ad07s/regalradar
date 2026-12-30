@@ -53,7 +53,10 @@ export function BestandSeite() {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="relative min-w-60 flex-1">
           <span className="sr-only">Suchen</span>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-grau" aria-hidden />
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-grau"
+            aria-hidden
+          />
           <input
             className="eingabe pl-9"
             placeholder="Name oder EAN suchen"
@@ -116,7 +119,11 @@ export function BestandSeite() {
                   {gefiltert.map((a) => (
                     <tr key={a.id} className="cursor-pointer" onClick={() => navigate(`/artikel/${a.id}`)}>
                       <td>
-                        <Link to={`/artikel/${a.id}`} className="font-medium hover:text-regal" onClick={(e) => e.stopPropagation()}>
+                        <Link
+                          to={`/artikel/${a.id}`}
+                          className="font-medium hover:text-regal"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           {a.name}
                         </Link>
                         <div className="text-xs text-grau tabular-nums">{a.ean}</div>
@@ -126,11 +133,15 @@ export function BestandSeite() {
                         <AbcMarke klasse={a.abc} />
                       </td>
                       <td className="zahl">
-                        <span className={a.disposition.bestellen ? 'font-semibold text-ampel-rot' : ''}>{a.bestand}</span>
+                        <span className={a.disposition.bestellen ? 'font-semibold text-ampel-rot' : ''}>
+                          {a.bestand}
+                        </span>
                         {a.offeneMenge > 0 && <div className="text-xs text-grau">+{a.offeneMenge} bestellt</div>}
                       </td>
                       <td className="zahl text-grau">{a.disposition.meldebestand}</td>
-                      <td className="zahl text-grau">{a.disposition.reichweiteTage === null ? '–' : `${zahl(a.disposition.reichweiteTage)} T.`}</td>
+                      <td className="zahl text-grau">
+                        {a.disposition.reichweiteTage === null ? '–' : `${zahl(a.disposition.reichweiteTage)} T.`}
+                      </td>
                       <td>
                         {a.naechstesMhd ? (
                           <div className="flex items-center gap-2">

@@ -16,7 +16,17 @@ export function Seitenkopf({ titel, text, aktionen }: { titel: string; text?: Re
   );
 }
 
-export function Abschnitt({ titel, aktion, children, className = '' }: { titel?: string; aktion?: ReactNode; children: ReactNode; className?: string }) {
+export function Abschnitt({
+  titel,
+  aktion,
+  children,
+  className = '',
+}: {
+  titel?: string;
+  aktion?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
     <section className={`rounded-lg border border-linie bg-flaeche ${className}`}>
       {titel && (
@@ -62,14 +72,20 @@ const STATUS_STIL: Record<MhdStatus, { text: string; klasse: string; punkt: stri
 export function StatusMarke({ status }: { status: MhdStatus }) {
   const s = STATUS_STIL[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${s.klasse}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${s.klasse}`}
+    >
       <span className={`size-1.5 rounded-full ${s.punkt}`} aria-hidden />
       {s.text}
     </span>
   );
 }
 
-const ABC_STIL = { A: 'bg-tinte text-white', B: 'bg-regal-hell text-regal', C: 'bg-papier text-grau border border-linie' };
+const ABC_STIL = {
+  A: 'bg-tinte text-white',
+  B: 'bg-regal-hell text-regal',
+  C: 'bg-papier text-grau border border-linie',
+};
 
 export function AbcMarke({ klasse }: { klasse: 'A' | 'B' | 'C' }) {
   return (
@@ -96,7 +112,17 @@ export function RabattAufkleber({ prozent: p, klein = false }: { prozent: number
   );
 }
 
-export function Kennzahl({ wert, name, hinweis, hervorheben = false }: { wert: ReactNode; name: string; hinweis?: ReactNode; hervorheben?: boolean }) {
+export function Kennzahl({
+  wert,
+  name,
+  hinweis,
+  hervorheben = false,
+}: {
+  wert: ReactNode;
+  name: string;
+  hinweis?: ReactNode;
+  hervorheben?: boolean;
+}) {
   return (
     <div className={`px-4 py-3 ${hervorheben ? 'bg-etikett/25' : ''}`}>
       <div className="font-schild text-3xl font-bold tabular-nums">{wert}</div>
@@ -111,7 +137,17 @@ export function Quote({ anteil }: { anteil: number }) {
 }
 
 /** Modaler Dialog auf Basis des nativen <dialog>-Elements (Fokus und Esc gibt es geschenkt). */
-export function Dialog({ offen, titel, onSchliessen, children }: { offen: boolean; titel: string; onSchliessen: () => void; children: ReactNode }) {
+export function Dialog({
+  offen,
+  titel,
+  onSchliessen,
+  children,
+}: {
+  offen: boolean;
+  titel: string;
+  onSchliessen: () => void;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;

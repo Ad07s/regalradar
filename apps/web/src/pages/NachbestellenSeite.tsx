@@ -34,7 +34,9 @@ function Vorschlaege() {
 
   async function bestellen() {
     try {
-      const r = await anlegen.mutateAsync(auswahl.map((v) => ({ artikelId: v.artikelId, menge: mengen[v.artikelId]! })));
+      const r = await anlegen.mutateAsync(
+        auswahl.map((v) => ({ artikelId: v.artikelId, menge: mengen[v.artikelId]! })),
+      );
       toast(`Bestellung #${r.id} mit ${r.anzahlPositionen} Positionen angelegt`);
     } catch (err) {
       toast(fehlertext(err), 'fehler');
@@ -101,7 +103,12 @@ function Vorschlaege() {
             <span className="text-sm text-grau">
               {auswahl.length} Positionen, Einkaufswert <strong className="text-tinte">{euro(summe)}</strong>
             </span>
-            <button type="button" className="knopf-primaer" onClick={bestellen} disabled={auswahl.length === 0 || anlegen.isPending}>
+            <button
+              type="button"
+              className="knopf-primaer"
+              onClick={bestellen}
+              disabled={auswahl.length === 0 || anlegen.isPending}
+            >
               Bestellung anlegen
             </button>
           </div>
@@ -147,7 +154,12 @@ function Bestellungen() {
                   <span className="font-schild text-xl font-bold">Bestellung #{b.id}</span>
                   <span className="ml-3 text-sm text-grau">bestellt {zeitpunkt(b.erstelltAm)}</span>
                 </div>
-                <button type="button" className="knopf-primaer" onClick={() => einbuchen(b.id)} disabled={liefern.isPending}>
+                <button
+                  type="button"
+                  className="knopf-primaer"
+                  onClick={() => einbuchen(b.id)}
+                  disabled={liefern.isPending}
+                >
                   Lieferung einbuchen
                 </button>
               </div>
@@ -159,7 +171,9 @@ function Bestellungen() {
                   </li>
                 ))}
               </ul>
-              <div className="border-t border-linie px-4 py-2 text-right text-sm text-grau">Einkaufswert {euro(b.summeCent)}</div>
+              <div className="border-t border-linie px-4 py-2 text-right text-sm text-grau">
+                Einkaufswert {euro(b.summeCent)}
+              </div>
             </Abschnitt>
           ))}
 
@@ -188,7 +202,11 @@ function Bestellungen() {
                 </tbody>
               </table>
               {geliefert.length > 5 && (
-                <button type="button" className="w-full px-4 py-2.5 text-sm font-medium text-regal hover:bg-papier" onClick={() => setAlleZeigen(!alleZeigen)}>
+                <button
+                  type="button"
+                  className="w-full px-4 py-2.5 text-sm font-medium text-regal hover:bg-papier"
+                  onClick={() => setAlleZeigen(!alleZeigen)}
+                >
                   {alleZeigen ? 'Weniger anzeigen' : `Alle ${geliefert.length} anzeigen`}
                 </button>
               )}

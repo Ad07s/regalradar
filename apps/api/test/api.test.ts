@@ -120,7 +120,10 @@ describe('MHD-Monitor', () => {
     const c = liste.daten[0];
     const r = await anfrage('POST', `/api/mhd/chargen/${c.chargeId}/abschrift`, { menge: 1, grund: 'Beschädigt' });
     expect(r.status).toBe(200);
-    const zuViel = await anfrage('POST', `/api/mhd/chargen/${c.chargeId}/abschrift`, { menge: 999, grund: 'Beschädigt' });
+    const zuViel = await anfrage('POST', `/api/mhd/chargen/${c.chargeId}/abschrift`, {
+      menge: 999,
+      grund: 'Beschädigt',
+    });
     expect(zuViel.status).toBe(400);
   });
 

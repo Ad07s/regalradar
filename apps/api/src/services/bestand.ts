@@ -6,7 +6,12 @@ import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattrege
 import type { Artikel, Charge } from '../db/schema.ts';
 import { abcAnalyse, type AbcKlasse } from '../domain/abc.ts';
 import { isoDatum, plusTage } from '../domain/datum.ts';
-import { BETRACHTUNGSZEITRAUM_TAGE, berechneDisposition, tagesverbrauch, type Disposition } from '../domain/disposition.ts';
+import {
+  BETRACHTUNGSZEITRAUM_TAGE,
+  berechneDisposition,
+  tagesverbrauch,
+  type Disposition,
+} from '../domain/disposition.ts';
 import { fefoReihenfolge } from '../domain/fefo.ts';
 import {
   dringendsterStatus,
@@ -77,9 +82,15 @@ function berechneUebersicht(
     .filter((c) => c.mhd !== null && restTage(c.mhd, heute) < 0)
     .reduce((s, c) => s + c.menge, 0);
   const verkauft30 = verkaeufe.reduce((s, v) => s + v.menge, 0);
-  const umsatz30Cent = verkaeufe.reduce((s, v) => s + v.menge * preisNachRabatt(a.verkaufspreisCent, v.rabattProzent), 0);
+  const umsatz30Cent = verkaeufe.reduce(
+    (s, v) => s + v.menge * preisNachRabatt(a.verkaufspreisCent, v.rabattProzent),
+    0,
+  );
   const tv = tagesverbrauch(verkauft30);
-  const mhds = chargen.map((c) => c.mhd).filter((m): m is string => m !== null).sort();
+  const mhds = chargen
+    .map((c) => c.mhd)
+    .filter((m): m is string => m !== null)
+    .sort();
 
   return {
     id: a.id,
@@ -117,7 +128,11 @@ export async function ladeUebersicht(db: Db, heute: string): Promise<ArtikelUebe
     db.select().from(artikel).orderBy(asc(artikel.name)),
     db.select().from(charge).where(gt(charge.menge, 0)),
     db
-      .select({ artikelId: lagerbewegung.artikelId, menge: lagerbewegung.menge, rabattProzent: lagerbewegung.rabattProzent })
+      .select({
+        artikelId: lagerbewegung.artikelId,
+        menge: lagerbewegung.menge,
+        rabattProzent: lagerbewegung.rabattProzent,
+      })
       .from(lagerbewegung)
       .where(and(eq(lagerbewegung.typ, 'VERKAUF'), gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute)))),
     ladeOffeneMengen(db),
@@ -154,7 +169,10 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
   if (!uebersicht) throw nichtGefunden('Artikel');
 
   const [chargen, bewegungen, verkaeufe, regeln] = await Promise.all([
-    db.select().from(charge).where(and(eq(charge.artikelId, id), gt(charge.menge, 0))),
+    db
+      .select()
+      .from(charge)
+      .where(and(eq(charge.artikelId, id), gt(charge.menge, 0))),
     db
       .select()
       .from(lagerbewegung)
@@ -216,7 +234,9 @@ export async function ladeMhdListe(db: Db, heute: string, maxTage: number): Prom
       .select({ c: charge, a: artikel })
       .from(charge)
       .innerJoin(artikel, eq(artikel.id, charge.artikelId))
-      .where(and(gt(charge.menge, 0), sql`${charge.mhd} IS NOT NULL`, sql`${charge.mhd} <= ${plusTage(heute, maxTage)}`)),
+      .where(
+        and(gt(charge.menge, 0), sql`${charge.mhd} IS NOT NULL`, sql`${charge.mhd} <= ${plusTage(heute, maxTage)}`),
+      ),
     ladeRegeln(db),
   ]);
 

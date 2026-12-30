@@ -41,7 +41,16 @@ export function WareneingangSeite() {
     if (!gewaehlt) return;
     try {
       await eingang.mutateAsync({ artikelId: gewaehlt.id, menge: Number(menge), mhd: mhd || null });
-      setGebucht([{ name: gewaehlt.name, artikelId: gewaehlt.id, menge: Number(menge), mhd: mhd || null, zeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }, ...gebucht]);
+      setGebucht([
+        {
+          name: gewaehlt.name,
+          artikelId: gewaehlt.id,
+          menge: Number(menge),
+          mhd: mhd || null,
+          zeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }),
+        },
+        ...gebucht,
+      ]);
       toast(`${menge} × ${gewaehlt.name} eingebucht`);
       setArtikelId('');
       setMenge('');
@@ -65,7 +74,14 @@ export function WareneingangSeite() {
           ) : (
             <form onSubmit={absenden} className="space-y-4 p-5">
               <Feld name="Artikel">
-                <select ref={artikelFeld} className="eingabe" required value={artikelId} onChange={(e) => waehle(e.target.value)} autoFocus>
+                <select
+                  ref={artikelFeld}
+                  className="eingabe"
+                  required
+                  value={artikelId}
+                  onChange={(e) => waehle(e.target.value)}
+                  autoFocus
+                >
                   <option value="">Artikel wählen …</option>
                   {nachKategorie.map(([kategorie, liste]) => (
                     <optgroup key={kategorie} label={kategorie}>
@@ -81,16 +97,33 @@ export function WareneingangSeite() {
               {gewaehlt && (
                 <p className="rounded-md bg-papier px-3 py-2 text-sm text-grau">
                   Aktuell {gewaehlt.bestand} Stück im Lager, Meldebestand {gewaehlt.disposition.meldebestand}.
-                  {gewaehlt.haltbarkeitTage === null ? ' Artikel ohne MHD.' : ` Übliche Haltbarkeit ${gewaehlt.haltbarkeitTage} Tage.`}
+                  {gewaehlt.haltbarkeitTage === null
+                    ? ' Artikel ohne MHD.'
+                    : ` Übliche Haltbarkeit ${gewaehlt.haltbarkeitTage} Tage.`}
                 </p>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
                 <Feld name="Menge">
-                  <input className="eingabe" type="number" min={1} max={100000} required value={menge} onChange={(e) => setMenge(e.target.value)} />
+                  <input
+                    className="eingabe"
+                    type="number"
+                    min={1}
+                    max={100000}
+                    required
+                    value={menge}
+                    onChange={(e) => setMenge(e.target.value)}
+                  />
                 </Feld>
                 {gewaehlt?.haltbarkeitTage != null && (
                   <Feld name="Mindesthaltbarkeitsdatum" hinweis="Vom Etikett der Lieferung übernehmen">
-                    <input className="eingabe" type="date" required min={heuteIso()} value={mhd} onChange={(e) => setMhd(e.target.value)} />
+                    <input
+                      className="eingabe"
+                      type="date"
+                      required
+                      min={heuteIso()}
+                      value={mhd}
+                      onChange={(e) => setMhd(e.target.value)}
+                    />
                   </Feld>
                 )}
               </div>

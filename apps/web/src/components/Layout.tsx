@@ -24,13 +24,21 @@ export function Layout() {
     { an: '/', text: 'Heute', icon: Sun, zahl: undefined },
     { an: '/bestand', text: 'Bestand', icon: ClipboardList, zahl: undefined },
     { an: '/mhd', text: 'MHD-Monitor', icon: Timer, zahl: k ? k.chargenAbgelaufen + k.chargenKritisch : undefined },
-    { an: '/nachbestellen', text: 'Nachbestellen', icon: ShoppingCart, zahl: k ? k.nachbestellen + k.offeneBestellungen : undefined },
+    {
+      an: '/nachbestellen',
+      text: 'Nachbestellen',
+      icon: ShoppingCart,
+      zahl: k ? k.nachbestellen + k.offeneBestellungen : undefined,
+    },
     { an: '/wareneingang', text: 'Wareneingang', icon: PackagePlus, zahl: undefined },
   ];
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_1fr]">
-      <a href="#inhalt" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-flaeche focus:p-2">
+      <a
+        href="#inhalt"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-flaeche focus:p-2"
+      >
         Zum Inhalt springen
       </a>
       <aside className="border-b border-linie bg-flaeche lg:sticky lg:top-0 lg:h-screen lg:border-r lg:border-b-0">

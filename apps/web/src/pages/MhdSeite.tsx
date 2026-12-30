@@ -53,7 +53,12 @@ export function MhdSeite() {
         text="Ware, die bald abläuft, rechtzeitig reduzieren statt wegwerfen. Abgelaufene Ware darf nicht mehr verkauft werden."
         aktionen={
           anzahlAbgelaufen > 0 && (
-            <button type="button" className="knopf-gefahr" onClick={abgelaufeneAbschreiben} disabled={alleAbschreiben.isPending}>
+            <button
+              type="button"
+              className="knopf-gefahr"
+              onClick={abgelaufeneAbschreiben}
+              disabled={alleAbschreiben.isPending}
+            >
               Alle {anzahlAbgelaufen} abgelaufenen abschreiben
             </button>
           )
@@ -106,7 +111,10 @@ export function MhdSeite() {
                         <StatusMarke status={m.status} />
                       </div>
                       <div className="mt-0.5 text-sm text-grau">
-                        {m.menge} Stück, MHD {datum(m.mhd, true)}, <span className={abgelaufen ? 'font-medium text-ampel-rot' : ''}>{restTageText(m.restTage)}</span>
+                        {m.menge} Stück, MHD {datum(m.mhd, true)},{' '}
+                        <span className={abgelaufen ? 'font-medium text-ampel-rot' : ''}>
+                          {restTageText(m.restTage)}
+                        </span>
                       </div>
                       <div className="mt-2 flex items-center gap-3">
                         {m.rabattProzent > 0 ? (
@@ -132,11 +140,20 @@ export function MhdSeite() {
                           {m.rabattProzent > 0 ? 'Auf' : 'Rabatt'} −{m.rabattVorschlag} % setzen
                         </button>
                       )}
-                      {!abgelaufen && !vorschlagHoeher && m.rabattProzent === 0 && <span className="text-sm text-grau">Noch kein Rabatt nötig</span>}
+                      {!abgelaufen && !vorschlagHoeher && m.rabattProzent === 0 && (
+                        <span className="text-sm text-grau">Noch kein Rabatt nötig</span>
+                      )}
                       <button
                         type="button"
                         className={abgelaufen ? 'knopf-gefahr' : 'knopf-sekundaer'}
-                        onClick={() => setAbschreiben({ chargeId: m.chargeId, artikelName: m.artikelName, menge: m.menge, abgelaufen })}
+                        onClick={() =>
+                          setAbschreiben({
+                            chargeId: m.chargeId,
+                            artikelName: m.artikelName,
+                            menge: m.menge,
+                            abgelaufen,
+                          })
+                        }
                       >
                         Abschreiben
                       </button>

@@ -127,7 +127,9 @@ export async function seed(db: Db, jetzt: Date) {
 
   const artikelZeilen = KATALOG.map(([name, kategorie, ek, vk, , sicherheit, lieferzeit, haltbarkeit], i) => ({
     id: i + 1,
-    ean: eanMitPruefziffer(`2${String(1000 + i).padStart(5, '0')}${String((i * 7919 + 4711) % 1_000_000).padStart(6, '0')}`),
+    ean: eanMitPruefziffer(
+      `2${String(1000 + i).padStart(5, '0')}${String((i * 7919 + 4711) % 1_000_000).padStart(6, '0')}`,
+    ),
     name,
     kategorie,
     einkaufspreisCent: ek,
@@ -154,9 +156,19 @@ export async function seed(db: Db, jetzt: Date) {
   for (const a of artikelZeilen) {
     const tv = rate.get(a.id)!;
     const ziel = berechneDisposition({ ...a, tagesverbrauch: tv, bestand: 0, offeneMenge: 0 }).zielbestand;
-    const mhd = a.haltbarkeitTage === null ? null : plusTage(start, Math.max(2, Math.round(a.haltbarkeitTage * (0.4 + r() * 0.5))));
+    const mhd =
+      a.haltbarkeitTage === null
+        ? null
+        : plusTage(start, Math.max(2, Math.round(a.haltbarkeitTage * (0.4 + r() * 0.5))));
     const c = neueCharge(a.id, Math.max(ziel, 3), mhd, plusTage(start, -2));
-    bewegungen.push({ artikelId: a.id, chargeId: c.id, typ: 'EINGANG', menge: c.menge, grund: 'Anfangsbestand', zeitpunkt: zeitpunkt(c.eingangsdatum, 7, 0) });
+    bewegungen.push({
+      artikelId: a.id,
+      chargeId: c.id,
+      typ: 'EINGANG',
+      menge: c.menge,
+      grund: 'Anfangsbestand',
+      zeitpunkt: zeitpunkt(c.eingangsdatum, 7, 0),
+    });
   }
 
   for (let offset = -SIMULATIONSTAGE; offset <= -1; offset++) {
@@ -167,9 +179,19 @@ export async function seed(db: Db, jetzt: Date) {
     for (const p of positionen.filter((p) => p.ankunft === tag)) {
       const a = artikelZeilen[p.artikelId - 1]!;
       // Lieferanten liefern mit 55–100 % Restlaufzeit
-      const mhd = a.haltbarkeitTage === null ? null : plusTage(tag, Math.max(2, Math.round(a.haltbarkeitTage * (0.55 + r() * 0.45))));
+      const mhd =
+        a.haltbarkeitTage === null
+          ? null
+          : plusTage(tag, Math.max(2, Math.round(a.haltbarkeitTage * (0.55 + r() * 0.45))));
       const c = neueCharge(a.id, p.menge, mhd, tag);
-      bewegungen.push({ artikelId: a.id, chargeId: c.id, typ: 'EINGANG', menge: p.menge, grund: `Lieferung zu Bestellung #${p.bestellungId}`, zeitpunkt: zeitpunkt(tag, 7, 15) });
+      bewegungen.push({
+        artikelId: a.id,
+        chargeId: c.id,
+        typ: 'EINGANG',
+        menge: p.menge,
+        grund: `Lieferung zu Bestellung #${p.bestellungId}`,
+        zeitpunkt: zeitpunkt(tag, 7, 15),
+      });
       const b = bestellungen.find((b) => b.id === p.bestellungId)!;
       b.status = 'GELIEFERT';
       b.geliefertAm = zeitpunkt(tag, 7, 15);
@@ -178,7 +200,8 @@ export async function seed(db: Db, jetzt: Date) {
     // 2. Rabatte nach Regeln setzen (morgens)
     if (offset <= LETZTER_PFLEGETAG) {
       for (const c of chargen) {
-        if (c.menge > 0) c.rabattProzent = Math.max(c.rabattProzent, rabattVorschlag(c.mhd, tag, STANDARD_RABATTREGELN));
+        if (c.menge > 0)
+          c.rabattProzent = Math.max(c.rabattProzent, rabattVorschlag(c.mhd, tag, STANDARD_RABATTREGELN));
       }
     }
 
@@ -193,7 +216,14 @@ export async function seed(db: Db, jetzt: Date) {
         const { chargeId } = plan.entnahmen[0]!;
         const c = chargen[chargeId - 1]!;
         c.menge -= 1;
-        bewegungen.push({ artikelId: a.id, chargeId, typ: 'VERKAUF', menge: 1, rabattProzent: c.rabattProzent, zeitpunkt: zeitpunkt(tag, 8 + Math.floor(r() * 12), Math.floor(r() * 60)) });
+        bewegungen.push({
+          artikelId: a.id,
+          chargeId,
+          typ: 'VERKAUF',
+          menge: 1,
+          rabattProzent: c.rabattProzent,
+          zeitpunkt: zeitpunkt(tag, 8 + Math.floor(r() * 12), Math.floor(r() * 60)),
+        });
       }
     }
 
@@ -201,10 +231,24 @@ export async function seed(db: Db, jetzt: Date) {
     if (offset <= LETZTER_PFLEGETAG) {
       for (const c of chargen) {
         if (c.menge > 0 && c.mhd !== null && restTage(c.mhd, tag) <= 0) {
-          bewegungen.push({ artikelId: c.artikelId, chargeId: c.id, typ: 'ABSCHRIFT', menge: c.menge, grund: 'MHD abgelaufen', zeitpunkt: zeitpunkt(tag, 20, 10) });
+          bewegungen.push({
+            artikelId: c.artikelId,
+            chargeId: c.id,
+            typ: 'ABSCHRIFT',
+            menge: c.menge,
+            grund: 'MHD abgelaufen',
+            zeitpunkt: zeitpunkt(tag, 20, 10),
+          });
           c.menge = 0;
         } else if (c.menge > 0 && r() < 0.004) {
-          bewegungen.push({ artikelId: c.artikelId, chargeId: c.id, typ: 'ABSCHRIFT', menge: 1, grund: 'Beschädigt', zeitpunkt: zeitpunkt(tag, 17, 30) });
+          bewegungen.push({
+            artikelId: c.artikelId,
+            chargeId: c.id,
+            typ: 'ABSCHRIFT',
+            menge: 1,
+            grund: 'Beschädigt',
+            zeitpunkt: zeitpunkt(tag, 17, 30),
+          });
           c.menge -= 1;
         }
       }
@@ -222,7 +266,12 @@ export async function seed(db: Db, jetzt: Date) {
         const offen = positionen
           .filter((p) => p.artikelId === a.id && bestellungen.find((b) => b.id === p.bestellungId)!.status === 'OFFEN')
           .reduce((s, p) => s + p.menge, 0);
-        const d = berechneDisposition({ ...a, tagesverbrauch: rate.get(a.id)!, bestand: verkaufbar, offeneMenge: offen });
+        const d = berechneDisposition({
+          ...a,
+          tagesverbrauch: rate.get(a.id)!,
+          bestand: verkaufbar,
+          offeneMenge: offen,
+        });
         if (d.bestellen) {
           let ankunft = plusTage(tag, Math.max(1, a.lieferzeitTage));
           while (istGeschlossen(ankunft)) ankunft = plusTage(ankunft, 1);
@@ -249,16 +298,27 @@ export async function seed(db: Db, jetzt: Date) {
     await tx.insert(rabattregel).values(STANDARD_RABATTREGELN);
     // Sequenzen hinter die explizit vergebenen IDs setzen
     for (const tabelle of ['artikel', 'charge', 'bestellung']) {
-      await tx.execute(sql.raw(`SELECT setval(pg_get_serial_sequence('${tabelle}', 'id'), COALESCE((SELECT MAX(id) FROM ${tabelle}), 1))`));
+      await tx.execute(
+        sql.raw(
+          `SELECT setval(pg_get_serial_sequence('${tabelle}', 'id'), COALESCE((SELECT MAX(id) FROM ${tabelle}), 1))`,
+        ),
+      );
     }
   });
 
-  return { artikel: artikelZeilen.length, chargen: chargen.length, bewegungen: bewegungen.length, bestellungen: bestellungen.length };
+  return {
+    artikel: artikelZeilen.length,
+    chargen: chargen.length,
+    bewegungen: bewegungen.length,
+    bestellungen: bestellungen.length,
+  };
 }
 
 /** Leert alle Tabellen (für `npm run seed`). */
 export async function leereDatenbank(db: Db) {
-  await db.execute(sql`TRUNCATE lagerbewegung, bestellposition, bestellung, charge, artikel, rabattregel RESTART IDENTITY CASCADE`);
+  await db.execute(
+    sql`TRUNCATE lagerbewegung, bestellposition, bestellung, charge, artikel, rabattregel RESTART IDENTITY CASCADE`,
+  );
 }
 
 function stuecke<T>(liste: T[], groesse: number): T[][] {

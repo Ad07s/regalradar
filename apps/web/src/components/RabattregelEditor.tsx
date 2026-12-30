@@ -76,7 +76,12 @@ function Formular({ start }: { start: Regel[] }) {
         <button
           type="button"
           className="knopf-sekundaer"
-          onClick={() => setRegeln([...regeln, { maxRestTage: Math.max(0, ...regeln.map((r) => r.maxRestTage)) + 2, rabattProzent: 10 }])}
+          onClick={() =>
+            setRegeln([
+              ...regeln,
+              { maxRestTage: Math.max(0, ...regeln.map((r) => r.maxRestTage)) + 2, rabattProzent: 10 },
+            ])
+          }
           disabled={regeln.length >= 10}
         >
           Regel hinzufügen

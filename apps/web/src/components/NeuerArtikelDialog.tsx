@@ -17,14 +17,23 @@ const LEER = {
   haltbarkeitTage: '14',
 };
 
-export function NeuerArtikelDialog({ offen, onSchliessen, kategorien }: { offen: boolean; onSchliessen: () => void; kategorien: string[] }) {
+export function NeuerArtikelDialog({
+  offen,
+  onSchliessen,
+  kategorien,
+}: {
+  offen: boolean;
+  onSchliessen: () => void;
+  kategorien: string[];
+}) {
   const [f, setF] = useState(LEER);
   const [fehler, setFehler] = useState<string | null>(null);
   const anlegen = useArtikelAnlegen();
   const toast = useToast();
   const navigate = useNavigate();
 
-  const setze = (feld: keyof typeof LEER) => (e: { target: { value: string } }) => setF({ ...f, [feld]: e.target.value });
+  const setze = (feld: keyof typeof LEER) => (e: { target: { value: string } }) =>
+    setF({ ...f, [feld]: e.target.value });
 
   function schliessen() {
     setF(LEER);
@@ -66,7 +75,14 @@ export function NeuerArtikelDialog({ offen, onSchliessen, kategorien }: { offen:
           </Feld>
         </div>
         <Feld name="EAN" hinweis="8 bis 14 Ziffern">
-          <input className="eingabe tabular-nums" required inputMode="numeric" pattern="\d{8,14}" value={f.ean} onChange={setze('ean')} />
+          <input
+            className="eingabe tabular-nums"
+            required
+            inputMode="numeric"
+            pattern="\d{8,14}"
+            value={f.ean}
+            onChange={setze('ean')}
+          />
         </Feld>
         <Feld name="Kategorie">
           <input className="eingabe" required list="kategorien" value={f.kategorie} onChange={setze('kategorie')} />
@@ -77,24 +93,65 @@ export function NeuerArtikelDialog({ offen, onSchliessen, kategorien }: { offen:
           </datalist>
         </Feld>
         <Feld name="Einkaufspreis (€)">
-          <input className="eingabe" required inputMode="decimal" placeholder="0,79" value={f.ek} onChange={setze('ek')} />
+          <input
+            className="eingabe"
+            required
+            inputMode="decimal"
+            placeholder="0,79"
+            value={f.ek}
+            onChange={setze('ek')}
+          />
         </Feld>
         <Feld name="Verkaufspreis (€)">
-          <input className="eingabe" required inputMode="decimal" placeholder="1,45" value={f.vk} onChange={setze('vk')} />
+          <input
+            className="eingabe"
+            required
+            inputMode="decimal"
+            placeholder="1,45"
+            value={f.vk}
+            onChange={setze('vk')}
+          />
         </Feld>
         <Feld name="Sicherheitsbestand" hinweis="Puffer gegen Schwankungen">
-          <input className="eingabe" type="number" min={0} required value={f.sicherheitsbestand} onChange={setze('sicherheitsbestand')} />
+          <input
+            className="eingabe"
+            type="number"
+            min={0}
+            required
+            value={f.sicherheitsbestand}
+            onChange={setze('sicherheitsbestand')}
+          />
         </Feld>
         <Feld name="Lieferzeit (Tage)">
-          <input className="eingabe" type="number" min={0} max={60} required value={f.lieferzeitTage} onChange={setze('lieferzeitTage')} />
+          <input
+            className="eingabe"
+            type="number"
+            min={0}
+            max={60}
+            required
+            value={f.lieferzeitTage}
+            onChange={setze('lieferzeitTage')}
+          />
         </Feld>
         <label className="col-span-2 flex items-center gap-2 text-sm">
-          <input type="checkbox" className="size-4 accent-regal" checked={f.mitMhd} onChange={(e) => setF({ ...f, mitMhd: e.target.checked })} />
+          <input
+            type="checkbox"
+            className="size-4 accent-regal"
+            checked={f.mitMhd}
+            onChange={(e) => setF({ ...f, mitMhd: e.target.checked })}
+          />
           Artikel hat ein Mindesthaltbarkeitsdatum
         </label>
         {f.mitMhd && (
           <Feld name="Übliche Haltbarkeit (Tage)" hinweis="Wird bei Lieferungen als MHD vorgeschlagen">
-            <input className="eingabe" type="number" min={1} required value={f.haltbarkeitTage} onChange={setze('haltbarkeitTage')} />
+            <input
+              className="eingabe"
+              type="number"
+              min={1}
+              required
+              value={f.haltbarkeitTage}
+              onChange={setze('haltbarkeitTage')}
+            />
           </Feld>
         )}
         {fehler && (

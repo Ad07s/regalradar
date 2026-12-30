@@ -28,7 +28,10 @@ export function ArtikelDetailSeite() {
 
   return (
     <>
-      <Link to="/bestand" className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-regal hover:underline">
+      <Link
+        to="/bestand"
+        className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-regal hover:underline"
+      >
         <ArrowLeft className="size-4" aria-hidden /> Bestand
       </Link>
 
@@ -47,11 +50,20 @@ export function ArtikelDetailSeite() {
 
       <Abschnitt className="mb-6">
         <dl className="grid grid-cols-2 divide-linie sm:grid-cols-3 lg:grid-cols-6 lg:divide-x [&>div]:px-4 [&>div]:py-3">
-          <Wert name="Bestand" wert={a.bestand} hinweis={a.davonAbgelaufen > 0 ? `davon ${a.davonAbgelaufen} abgelaufen` : undefined} warnung={d.bestellen} />
+          <Wert
+            name="Bestand"
+            wert={a.bestand}
+            hinweis={a.davonAbgelaufen > 0 ? `davon ${a.davonAbgelaufen} abgelaufen` : undefined}
+            warnung={d.bestellen}
+          />
           <Wert name="Meldebestand" wert={d.meldebestand} hinweis={`Sicherheit ${a.sicherheitsbestand}`} />
           <Wert name="Zielbestand" wert={d.zielbestand} />
           <Wert name="Verkauf pro Tag" wert={zahl(a.tagesverbrauch)} hinweis="Ø 30 Tage" />
-          <Wert name="Reichweite" wert={d.reichweiteTage === null ? '–' : `${d.reichweiteTage} T.`} hinweis={`Lieferzeit ${a.lieferzeitTage} T.`} />
+          <Wert
+            name="Reichweite"
+            wert={d.reichweiteTage === null ? '–' : `${d.reichweiteTage} T.`}
+            hinweis={`Lieferzeit ${a.lieferzeitTage} T.`}
+          />
           <div>
             <dt className="text-sm text-grau">ABC-Klasse</dt>
             <dd className="mt-1">
@@ -77,7 +89,13 @@ export function ArtikelDetailSeite() {
           <div className="h-48 p-3">
             <ResponsiveContainer>
               <BarChart data={verlauf.map((v) => ({ tag: datum(v.datum), Verkauft: v.verkauft }))}>
-                <XAxis dataKey="tag" tick={{ fontSize: 11, fill: '#5d6878' }} interval={6} tickLine={false} axisLine={false} />
+                <XAxis
+                  dataKey="tag"
+                  tick={{ fontSize: 11, fill: '#5d6878' }}
+                  interval={6}
+                  tickLine={false}
+                  axisLine={false}
+                />
                 <Tooltip cursor={{ fill: '#e7edf8' }} />
                 <Bar isAnimationActive={false} dataKey="Verkauft" fill="#2350a8" radius={[2, 2, 0, 0]} />
               </BarChart>
@@ -106,7 +124,9 @@ export function ArtikelDetailSeite() {
               <tbody>
                 {chargen.map((c, i) => (
                   <tr key={c.id}>
-                    <td className="tabular-nums text-grau">{c.status === 'abgelaufen' ? 'nicht verkaufbar' : `${i + 1 - anzahlAbgelaufen}.`}</td>
+                    <td className="tabular-nums text-grau">
+                      {c.status === 'abgelaufen' ? 'nicht verkaufbar' : `${i + 1 - anzahlAbgelaufen}.`}
+                    </td>
                     <td className="tabular-nums">{datum(c.eingangsdatum)}</td>
                     <td>
                       {c.mhd ? (
@@ -124,13 +144,22 @@ export function ArtikelDetailSeite() {
                     <td className="zahl font-semibold">{c.menge}</td>
                     <td>
                       <RabattAufkleber prozent={c.rabattProzent} klein />
-                      {c.rabattProzent === 0 && c.rabattVorschlag > 0 && <span className="text-xs text-grau">Vorschlag −{c.rabattVorschlag} %</span>}
+                      {c.rabattProzent === 0 && c.rabattVorschlag > 0 && (
+                        <span className="text-xs text-grau">Vorschlag −{c.rabattVorschlag} %</span>
+                      )}
                     </td>
                     <td className="text-right">
                       <button
                         type="button"
                         className="text-sm font-medium text-ampel-rot hover:underline"
-                        onClick={() => setAbschreiben({ chargeId: c.id, artikelName: a.name, menge: c.menge, abgelaufen: c.status === 'abgelaufen' })}
+                        onClick={() =>
+                          setAbschreiben({
+                            chargeId: c.id,
+                            artikelName: a.name,
+                            menge: c.menge,
+                            abgelaufen: c.status === 'abgelaufen',
+                          })
+                        }
                       >
                         Abschreiben
                       </button>
@@ -167,7 +196,9 @@ export function ArtikelDetailSeite() {
                     </td>
                     <td className="text-grau">
                       {b.grund}
-                      {b.typ === 'VERKAUF' && b.rabattProzent > 0 && <RabattAufkleber prozent={b.rabattProzent} klein />}
+                      {b.typ === 'VERKAUF' && b.rabattProzent > 0 && (
+                        <RabattAufkleber prozent={b.rabattProzent} klein />
+                      )}
                     </td>
                   </tr>
                 );
@@ -182,7 +213,17 @@ export function ArtikelDetailSeite() {
   );
 }
 
-function Wert({ name, wert, hinweis, warnung = false }: { name: string; wert: ReactNode; hinweis?: string; warnung?: boolean }) {
+function Wert({
+  name,
+  wert,
+  hinweis,
+  warnung = false,
+}: {
+  name: string;
+  wert: ReactNode;
+  hinweis?: string;
+  warnung?: boolean;
+}) {
   return (
     <div>
       <dt className="text-sm text-grau">{name}</dt>
@@ -225,24 +266,47 @@ function BuchungsFormulare({ artikelId, haltbarkeitTage }: { artikelId: number; 
       <form onSubmit={verkaufen} className="flex items-end gap-3 border-b border-linie p-4">
         <div className="w-28">
           <Feld name="Verkauf">
-            <input className="eingabe" type="number" min={1} required value={verkaufMenge} onChange={(e) => setVerkaufMenge(e.target.value)} />
+            <input
+              className="eingabe"
+              type="number"
+              min={1}
+              required
+              value={verkaufMenge}
+              onChange={(e) => setVerkaufMenge(e.target.value)}
+            />
           </Feld>
         </div>
         <button className="knopf-sekundaer" disabled={verkauf.isPending}>
           Verkauf buchen
         </button>
-        <p className="hidden flex-1 text-xs text-grau sm:block">Kassen-Simulation. Ältestes MHD wird zuerst verkauft.</p>
+        <p className="hidden flex-1 text-xs text-grau sm:block">
+          Kassen-Simulation. Ältestes MHD wird zuerst verkauft.
+        </p>
       </form>
       <form onSubmit={einbuchen} className="flex flex-wrap items-end gap-3 p-4">
         <div className="w-28">
           <Feld name="Eingang">
-            <input className="eingabe" type="number" min={1} required value={eingangMenge} onChange={(e) => setEingangMenge(e.target.value)} />
+            <input
+              className="eingabe"
+              type="number"
+              min={1}
+              required
+              value={eingangMenge}
+              onChange={(e) => setEingangMenge(e.target.value)}
+            />
           </Feld>
         </div>
         {haltbarkeitTage !== null && (
           <div className="w-44">
             <Feld name="MHD">
-              <input className="eingabe" type="date" required min={heuteIso()} value={mhd} onChange={(e) => setMhd(e.target.value)} />
+              <input
+                className="eingabe"
+                type="date"
+                required
+                min={heuteIso()}
+                value={mhd}
+                onChange={(e) => setMhd(e.target.value)}
+              />
             </Feld>
           </div>
         )}

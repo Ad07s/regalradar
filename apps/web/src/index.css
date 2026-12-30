@@ -1,14 +1,14 @@
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-@import '@fontsource/barlow-condensed/600.css';
-@import '@fontsource/barlow-condensed/700.css';
-@import 'tailwindcss';
+@import "@fontsource/barlow/400.css";
+@import "@fontsource/barlow/500.css";
+@import "@fontsource/barlow/600.css";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
+@import "tailwindcss";
 
 /* Gestaltung: Regaletikett-Optik. Gelb ist ausschließlich für Rabatte/MHD reserviert. */
 @theme {
-  --font-sans: 'Barlow', system-ui, sans-serif;
-  --font-schild: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-schild: "Barlow Condensed", "Barlow", system-ui, sans-serif;
 
   --color-papier: #f6f7f5;
   --color-flaeche: #ffffff;
@@ -30,7 +30,7 @@
     font-family: var(--font-sans);
     color: var(--color-tinte);
     background: var(--color-papier);
-    font-feature-settings: 'tnum' 1;
+    font-feature-settings: "tnum" 1;
   }
   h1,
   h2,

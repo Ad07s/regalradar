@@ -60,7 +60,10 @@ export async function bucheVerkauf(db: Db, e: { artikelId: number; menge: number
   const a = await holeArtikel(db, e.artikelId);
 
   return db.transaction(async (tx) => {
-    const chargen = await tx.select().from(charge).where(and(eq(charge.artikelId, a.id), gt(charge.menge, 0)));
+    const chargen = await tx
+      .select()
+      .from(charge)
+      .where(and(eq(charge.artikelId, a.id), gt(charge.menge, 0)));
     const plan = planeEntnahme(chargen, e.menge, heute);
     if (!plan.ok) {
       throw new FachlicherFehler(`Nicht genug verkaufbare Ware: nur ${plan.verfuegbar} Stück verfügbar`, 409);
@@ -74,7 +77,8 @@ export async function bucheVerkauf(db: Db, e: { artikelId: number; menge: number
         .set({ menge: sql`${charge.menge} - ${menge}` })
         .where(and(eq(charge.id, chargeId), gte(charge.menge, menge)))
         .returning();
-      if (!aktualisiert) throw new FachlicherFehler('Bestand wurde zwischenzeitlich geändert – bitte erneut versuchen', 409);
+      if (!aktualisiert)
+        throw new FachlicherFehler('Bestand wurde zwischenzeitlich geändert – bitte erneut versuchen', 409);
 
       await tx.insert(lagerbewegung).values({
         artikelId: a.id,
@@ -105,7 +109,10 @@ export async function schreibeAb(db: Db, chargeId: number, e: { menge?: number; 
     if (menge <= 0 || menge > c.menge) {
       throw new FachlicherFehler(`Abschriftmenge muss zwischen 1 und ${c.menge} liegen`);
     }
-    await tx.update(charge).set({ menge: c.menge - menge }).where(eq(charge.id, chargeId));
+    await tx
+      .update(charge)
+      .set({ menge: c.menge - menge })
+      .where(eq(charge.id, chargeId));
     await tx.insert(lagerbewegung).values({
       artikelId: c.artikelId,
       chargeId,

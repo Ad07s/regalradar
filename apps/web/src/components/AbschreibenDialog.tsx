@@ -12,7 +12,13 @@ export interface AbzuschreibendeCharge {
   abgelaufen: boolean;
 }
 
-export function AbschreibenDialog({ charge, onSchliessen }: { charge: AbzuschreibendeCharge | null; onSchliessen: () => void }) {
+export function AbschreibenDialog({
+  charge,
+  onSchliessen,
+}: {
+  charge: AbzuschreibendeCharge | null;
+  onSchliessen: () => void;
+}) {
   return (
     <Dialog offen={charge !== null} titel="Ware abschreiben" onSchliessen={onSchliessen}>
       {charge && <Formular key={charge.chargeId} charge={charge} onFertig={onSchliessen} />}
@@ -44,7 +50,15 @@ function Formular({ charge, onFertig }: { charge: AbzuschreibendeCharge; onFerti
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Feld name="Menge">
-          <input className="eingabe" type="number" min={1} max={charge.menge} required value={menge} onChange={(e) => setMenge(e.target.value)} />
+          <input
+            className="eingabe"
+            type="number"
+            min={1}
+            max={charge.menge}
+            required
+            value={menge}
+            onChange={(e) => setMenge(e.target.value)}
+          />
         </Feld>
         <Feld name="Grund">
           <select className="eingabe" value={grund} onChange={(e) => setGrund(e.target.value)}>
