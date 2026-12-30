@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @regalradar/api\" \"npm run dev -w @regalradar/web\"",
     "build": "npm run build -w @regalradar/web",
+    "build:demo": "npm run build:demo -w @regalradar/web",
     "start": "npm run start -w @regalradar/api",
     "typecheck": "npm run typecheck --workspaces && tsc --noEmit -p e2e",
     "lint": "biome check .",

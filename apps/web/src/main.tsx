@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider } from 'react-router';
+import { createBrowserRouter, createHashRouter, RouterProvider } from 'react-router';
 import { Layout } from './components/Layout.tsx';
 import { ToastProvider } from './components/Toast.tsx';
 import './index.css';
+import { IST_DEMO } from './lib/api.ts';
 import { HeuteSeite } from './pages/HeuteSeite.tsx';
 import { NichtGefundenSeite } from './pages/NichtGefundenSeite.tsx';
 
@@ -24,7 +25,10 @@ const AuswertungSeite = lazy(() => import('./pages/AuswertungSeite.tsx').then((m
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } });
 
-const router = createBrowserRouter([
+// Die Demo liegt auf einem reinen Dateiserver. Der kennt nur index.html, deshalb steht die Seite dort hinter dem #.
+const erstelleRouter = IST_DEMO ? createHashRouter : createBrowserRouter;
+
+const router = erstelleRouter([
   {
     path: '/',
     element: <Layout />,

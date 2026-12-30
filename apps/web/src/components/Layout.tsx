@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { Suspense, useState } from 'react';
 import { NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { IST_DEMO } from '../lib/api.ts';
 import { useDashboard } from '../lib/queries.ts';
 import { Farbschema } from './Farbschema.tsx';
 import { Dialog, Laden } from './ui.tsx';
@@ -50,7 +51,11 @@ export function Layout() {
 
       <aside className="nicht-drucken bg-leiste text-white lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">
         <div className="flex items-center gap-3 px-4 py-3 lg:px-5 lg:pt-7 lg:pb-8">
-          <img src="/favicon.svg" alt="" className="size-9 rounded-lg ring-1 ring-white/20" />
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
+            className="size-9 rounded-lg ring-1 ring-white/20"
+          />
           <div>
             <div className="text-2xl leading-none schmal">RegalRadar</div>
             <div className="mt-0.5 text-xs text-white/65">Demo-Filiale Karlsruhe</div>
@@ -75,6 +80,11 @@ export function Layout() {
             ))}
           </ul>
         </nav>
+        {IST_DEMO && (
+          <p className="mx-6 mb-4 hidden text-xs text-white/65 lg:block">
+            Live-Demo: Alles läuft in deinem Browser. Neu laden setzt die Daten zurück.
+          </p>
+        )}
         <Farbschema className="mx-3 mb-4 hidden min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium text-white/75 hover:bg-white/8 hover:text-white lg:flex" />
       </aside>
 

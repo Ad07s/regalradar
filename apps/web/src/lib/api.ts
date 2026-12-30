@@ -4,7 +4,15 @@ import type { AppType } from '@regalradar/api';
 import { type ClientResponse, hc } from 'hono/client';
 import type { SuccessStatusCode } from 'hono/utils/http-status';
 
-export const api = hc<AppType>('/api');
+/** Live-Demo (`npm run build:demo`): Das Backend läuft im Browser statt auf einem Server. */
+export const IST_DEMO = import.meta.env.MODE === 'demo';
+
+export const api = hc<AppType>('/api', {
+  // Der Import steht in der Bedingung, damit das Demo-Backend im normalen Build gar nicht erst vorkommt.
+  fetch: IST_DEMO
+    ? async (...anfrage: Parameters<typeof fetch>) => (await import('../demo/backend.ts')).demoFetch(...anfrage)
+    : fetch,
+});
 
 /** Daten einer erfolgreichen Antwort (nur 2xx). */
 type Erfolg<R> =
