@@ -20,13 +20,12 @@ export interface Datenbank {
 }
 
 /**
- * @param ziel `undefined` → DATABASE_URL oder Datei-PGlite, `'memory'` → In-Memory-PGlite (Tests)
+ * @param ziel PostgreSQL-URL, `'memory'` für eine flüchtige PGlite-Datenbank (Tests)
+ *             oder nichts für PGlite im Ordner apps/api/data/
  */
-export async function verbinde(ziel?: 'memory'): Promise<Datenbank> {
-  const url = ziel === 'memory' ? undefined : process.env.DATABASE_URL;
-
-  if (url) {
-    const pool = new pg.Pool({ connectionString: url });
+export async function verbinde(ziel: string | undefined = process.env.DATABASE_URL): Promise<Datenbank> {
+  if (ziel && ziel !== 'memory') {
+    const pool = new pg.Pool({ connectionString: ziel });
     return {
       db: drizzlePg(pool, { schema }) as unknown as Db,
       exec: async (sql) => {

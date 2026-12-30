@@ -84,7 +84,8 @@ export async function legeBestellungAn(db: Db, positionen: { artikelId: number; 
 /** Lieferung einer Bestellung: legt je Position eine Charge an (MHD = heute + Haltbarkeit). */
 export async function liefereBestellung(db: Db, id: number, heute: string, jetzt: Date) {
   return db.transaction(async (tx) => {
-    const [kopf] = await tx.select().from(bestellung).where(eq(bestellung.id, id));
+    // Zeile sperren: Eine zweite, gleichzeitige Lieferung wartet hier und sieht danach den neuen Status.
+    const [kopf] = await tx.select().from(bestellung).where(eq(bestellung.id, id)).for('update');
     if (!kopf) throw nichtGefunden('Bestellung');
     if (kopf.status !== 'OFFEN') throw new FachlicherFehler('Diese Bestellung wurde bereits geliefert', 409);
 

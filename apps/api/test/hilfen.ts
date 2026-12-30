@@ -2,6 +2,7 @@
 import { erstelleApp } from '../src/app.ts';
 import { migriere, verbinde } from '../src/db/client.ts';
 import { rabattregel } from '../src/db/schema.ts';
+import { leereDatenbank } from '../src/db/seed.ts';
 import { STANDARD_RABATTREGELN } from '../src/domain/mhd.ts';
 
 export const JETZT = new Date('2026-03-10T10:00:00+01:00');
@@ -13,9 +14,11 @@ export interface Antwort {
   daten: any;
 }
 
-export async function testApp() {
-  const datenbank = await verbinde('memory');
+/** @param ziel Standard ist eine In-Memory-Datenbank; mit einer PostgreSQL-URL wird diese geleert und benutzt. */
+export async function testApp(ziel = 'memory') {
+  const datenbank = await verbinde(ziel);
   await migriere(datenbank);
+  if (ziel !== 'memory') await leereDatenbank(datenbank.db);
   await datenbank.db.insert(rabattregel).values(STANDARD_RABATTREGELN);
   const app = erstelleApp({ db: datenbank.db, jetzt: () => JETZT });
 
