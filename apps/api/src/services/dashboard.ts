@@ -3,7 +3,6 @@ import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { bestellung } from '../db/schema.ts';
 import { BETRACHTUNGSZEITRAUM_TAGE } from '../domain/disposition.ts';
-import type { MhdStatus } from '../domain/mhd.ts';
 import { erstelleMhdListe, erstelleUebersicht, ladeLager, ladeRegeln } from './bestand.ts';
 import { letzteTage, summenGesamt, summenJeTag } from './umsatz.ts';
 
@@ -23,7 +22,6 @@ export async function ladeDashboard(db: Db, heute: string) {
   const uebersicht = lager.map((posten) => erstelleUebersicht(posten, heute));
   const mhdListe = erstelleMhdListe(lager, regeln, heute, VORSCHAU_TAGE);
 
-  const mitStatus = (status: MhdStatus) => mhdListe.filter((m) => m.status === status).length;
   const { umsatzCent, wareneinsatzCent, abschriftCent, gerettetCent } = gesamt;
 
   return {
@@ -37,9 +35,7 @@ export async function ladeDashboard(db: Db, heute: string) {
       /** Einkaufswert der Ware, die ohne Eingreifen voraussichtlich weggeworfen wird */
       risikoCent: mhdListe.reduce((s, m) => s + m.risikoCent, 0),
       rabattOffen: mhdListe.filter((m) => m.rabattVorschlag > m.rabattProzent).length,
-      chargenAbgelaufen: mitStatus('abgelaufen'),
-      chargenKritisch: mitStatus('kritisch'),
-      chargenBald: mitStatus('bald'),
+      chargenAbgelaufen: mhdListe.filter((m) => m.status === 'abgelaufen').length,
       umsatzCent,
       abschriftCent,
       gerettetCent,
