@@ -20,4 +20,11 @@ describe('Ungültige Anfragen', () => {
     expect((await t.anfrage('POST', '/api/lager/verkauf', { artikelId: 99_999_999_999, menge: 1 })).status).toBe(400);
     await expect(t.neuerArtikel({ verkaufspreisCent: 9e12 })).rejects.toThrow('verkaufspreisCent');
   });
+
+  it('meldet Eingabefehler auf Deutsch', async () => {
+    const r = await t.anfrage('PUT', '/api/rabattregeln', { regeln: [{ maxRestTage: 1, rabattProzent: 0 }] });
+    expect(r.status).toBe(400);
+    expect(r.daten.fehler).toMatch(/Zu klein/);
+    expect(r.daten.fehler).not.toMatch(/expected|Invalid/);
+  });
 });

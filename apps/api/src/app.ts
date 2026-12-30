@@ -37,6 +37,9 @@ export interface AppAbhaengigkeiten {
   frontendOrdner?: string;
 }
 
+// Eingabefehler von Zod auf Deutsch ausgeben
+z.config(z.locales.de());
+
 type Env = { Variables: { db: Db; jetzt: Date; heute: string } };
 
 // ---------- Validierung ----------
