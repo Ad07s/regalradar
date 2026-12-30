@@ -46,7 +46,7 @@ Die Rechenwege (Meldebestand, FEFO, Absatzprognose, ABC-Analyse, Rohertrag) steh
 | Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS 4 |
 | Backend | Node.js, [Hono](https://hono.dev), Zod-Validierung, Drizzle ORM |
 | Datenbank | PostgreSQL – lokal ohne Installation über [PGlite](https://pglite.dev) |
-| Qualität | Vitest (95 Tests), Playwright (40 Tests im Browser, inklusive Barrierefreiheit mit axe), Biome, Knip, GitHub Actions |
+| Qualität | Vitest (99 Tests), Playwright (40 Tests im Browser, inklusive Barrierefreiheit mit axe), Biome, Knip, GitHub Actions |
 | Betrieb | Docker, Docker Compose |
 
 ```mermaid

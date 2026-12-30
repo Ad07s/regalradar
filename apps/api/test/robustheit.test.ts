@@ -31,6 +31,36 @@ describe('Ungültige Anfragen', () => {
   });
 });
 
+describe('Mengen', () => {
+  // Ware gibt es nur in ganzen Stücken, und nie weniger als eins.
+  it.each([88.2, 0, -5])('lehnt %d Stück bei jeder Buchung ab und lässt den Bestand unverändert', async (menge) => {
+    const artikelId = await t.neuerArtikel();
+    const mhd = '2026-03-20';
+    const c = await t.anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 100, mhd });
+
+    const antworten = [
+      await t.anfrage('POST', '/api/lager/verkauf', { artikelId, menge }),
+      await t.anfrage('POST', '/api/lager/wareneingang', { artikelId, menge, mhd }),
+      await t.anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId, menge }] }),
+      await t.anfrage('POST', `/api/mhd/chargen/${c.daten.id}/abschrift`, { menge, grund: 'Beschädigt' }),
+    ];
+    // Bei der Inventur ist 0 erlaubt: Das Regal kann leer sein.
+    if (menge !== 0) {
+      const zaehlungen = [{ artikelId, mhd, erwartet: 100, gezaehlt: menge }];
+      antworten.push(await t.anfrage('POST', '/api/inventur', { zaehlungen }));
+    }
+
+    expect(antworten.map((a) => a.status)).toEqual(antworten.map(() => 400));
+    for (const a of antworten) expect(a.daten.fehler).toMatch(/menge|gezaehlt/);
+    expect((await t.anfrage('GET', `/api/artikel/${artikelId}`)).daten.artikel.bestand).toBe(100);
+  });
+
+  it('erklärt verständlich, warum 88,2 Stück nicht gehen', async () => {
+    const r = await t.anfrage('POST', '/api/lager/verkauf', { artikelId: 1, menge: 88.2 });
+    expect(r.daten.fehler).toBe('Ungültige Eingabe bei „menge“: nur ganze Stückzahlen möglich');
+  });
+});
+
 describe('Fachliche Sonderfälle', () => {
   it('setzt keinen Rabatt auf abgelaufene Ware', async () => {
     const artikelId = await t.neuerArtikel();

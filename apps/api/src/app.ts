@@ -68,7 +68,11 @@ const preisCent = z.number().int().nonnegative().max(10_000_000); // höchstens 
 
 const idParam = z.object({ id: z.coerce.number().int().positive().max(MAX_INTEGER) });
 const isoDatumSchema = z.iso.date({ message: 'Datum im Format JJJJ-MM-TT erwartet' });
-const menge = z.number().int().positive().max(100_000);
+const menge = z
+  .number()
+  .int('nur ganze Stückzahlen möglich')
+  .positive('mindestens 1 Stück')
+  .max(100_000, 'höchstens 100.000 Stück');
 
 const artikelSchema = z.object({
   ean: z
