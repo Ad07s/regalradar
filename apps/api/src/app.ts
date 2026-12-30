@@ -1,15 +1,12 @@
-// Hono-App mit allen REST-Routen unter /api.
+// Hono-App mit allen REST-Routen unter /api. Hier steht nichts, was Node.js braucht: Dieselbe App läuft auf dem
+// Server (server.ts) und in der Live-Demo direkt im Browser (apps/web/src/demo).
 // Der exportierte Typ `AppType` wird im Frontend für den typsicheren RPC-Client genutzt (ADR 0003).
-import { join } from 'node:path';
-import { serveStatic } from '@hono/node-server/serve-static';
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
-import { compress } from 'hono/compress';
 import { HTTPException } from 'hono/http-exception';
 import { logger } from 'hono/logger';
-import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
-import type { Db } from './db/client.ts';
+import type { Db } from './db/migration.ts';
 import { isoDatum } from './domain/datum.ts';
 import { istGueltigeEan } from './domain/ean.ts';
 import { ladeAuswertung } from './services/auswertung.ts';
@@ -42,8 +39,6 @@ export interface AppAbhaengigkeiten {
   /** Uhr – in Tests austauschbar, damit „heute“ fest steht. */
   jetzt?: () => Date;
   log?: boolean;
-  /** Ordner mit dem gebauten Frontend (apps/web/dist). Wird in Produktion mit ausgeliefert. */
-  frontendOrdner?: string;
 }
 
 // Eingabefehler von Zod auf Deutsch ausgeben
@@ -244,11 +239,9 @@ const routes = new Hono<Env>()
 
 export type AppType = typeof routes;
 
-export function erstelleApp({ db, jetzt = () => new Date(), log = false, frontendOrdner }: AppAbhaengigkeiten) {
+export function erstelleApp({ db, jetzt = () => new Date(), log = false }: AppAbhaengigkeiten) {
   const app = new Hono<Env>();
   if (log) app.use(logger());
-  app.use(secureHeaders());
-  app.use(compress());
 
   app.use('/api/*', async (c, next) => {
     const zeitpunkt = jetzt();
@@ -270,23 +263,6 @@ export function erstelleApp({ db, jetzt = () => new Date(), log = false, fronten
 
   app.route('/api', routes);
 
-  if (frontendOrdner) {
-    // Dateinamen in /assets enthalten einen Hash: Ändert sich der Inhalt, ändert sich der Name. Deshalb
-    // darf der Browser sie unbegrenzt behalten.
-    app.use(
-      '/assets/*',
-      serveStatic({
-        root: frontendOrdner,
-        onFound: (_pfad, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
-      }),
-    );
-    app.use('/favicon.svg', serveStatic({ root: frontendOrdner }));
-    // Single-Page-App: alle anderen Pfade (außer /api) liefern index.html, React Router übernimmt.
-    app.get('*', async (c, next) =>
-      c.req.path.startsWith('/api') ? next() : serveStatic({ path: join(frontendOrdner, 'index.html') })(c, next),
-    );
-  }
-
-  app.notFound((c) => c.json({ fehler: 'Route nicht gefunden' }, 404));
+  app.all('/api/*', (c) => c.json({ fehler: 'Route nicht gefunden' }, 404));
   return app;
 }

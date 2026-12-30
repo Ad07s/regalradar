@@ -1,7 +1,7 @@
 // Inventur: gezählte Mengen mit dem Buchbestand vergleichen und Differenzen buchen.
 // Eine Zeile ist, was man im Regal unterscheiden kann: Artikel und MHD. Dahinter können mehrere Chargen stecken.
 import { and, asc, eq, gt, inArray, sql } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import { artikel, charge, lagerbewegung } from '../db/schema.ts';
 import { verteileDifferenz } from '../domain/inventur.ts';
 import { FachlicherFehler } from './fehler.ts';

@@ -1,6 +1,6 @@
 // Betriebswirtschaftliche Auswertung eines Zeitraums, mit Vergleich zum Zeitraum davor.
 import { and, desc, eq, min, sql } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import { artikel, lagerbewegung } from '../db/schema.ts';
 import { abcAnalyse } from '../domain/abc.ts';
 import { isoDatum, plusTage } from '../domain/datum.ts';

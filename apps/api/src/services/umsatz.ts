@@ -1,7 +1,7 @@
 // Verkäufe und Abschriften aus dem Bewegungsjournal, direkt in SQL zusammengefasst.
 // Gerechnet wird mit den Preisen zum Buchungszeitpunkt, nicht mit den heutigen.
 import { and, eq, gte, lt, ne, type SQL, sql } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import { lagerbewegung as b } from '../db/schema.ts';
 import { plusTage, tagesbeginn, ZEITZONE } from '../domain/datum.ts';
 

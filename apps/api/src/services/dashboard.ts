@@ -1,6 +1,6 @@
 // Kennzahlen für das Dashboard. Siehe docs/fachlogik.md §8.
 import { eq } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import { bestellung } from '../db/schema.ts';
 import { BETRACHTUNGSZEITRAUM_TAGE } from '../domain/disposition.ts';
 import { erstelleMhdListe, erstelleUebersicht, ladeLager, ladeRegeln } from './bestand.ts';

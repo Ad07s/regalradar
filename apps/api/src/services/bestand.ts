@@ -1,7 +1,7 @@
 // Lesende Auswertungen über den Bestand. Lädt die Rohdaten mit wenigen Abfragen
 // und rechnet dann mit den reinen Funktionen aus src/domain.
 import { asc, desc, eq, gt, sql } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { type AbcKlasse, abcAnalyse } from '../domain/abc.ts';

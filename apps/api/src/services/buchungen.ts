@@ -1,7 +1,7 @@
 // Schreibende Vorgänge im Lager: Wareneingang, Verkauf, Rabatt, Abschrift.
 // Jede Bestandsänderung erzeugt zusätzlich eine Lagerbewegung (Buchungsjournal).
 import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';

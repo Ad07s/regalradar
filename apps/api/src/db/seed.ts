@@ -1,7 +1,7 @@
 // Schreibt die simulierten Testdaten in die Datenbank.
 import { sql } from 'drizzle-orm';
 import { STANDARD_RABATTREGELN } from '../domain/mhd.ts';
-import type { Db } from './client.ts';
+import type { Db } from './migration.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from './schema.ts';
 import { simuliere } from './simulation.ts';
 

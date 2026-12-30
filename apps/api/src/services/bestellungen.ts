@@ -1,6 +1,6 @@
 // Bestellvorschläge, Bestellungen anlegen und Lieferungen einbuchen.
 import { asc, desc, eq, inArray, ne } from 'drizzle-orm';
-import type { Db } from '../db/client.ts';
+import type { Db } from '../db/migration.ts';
 import { artikel, bestellposition, bestellung } from '../db/schema.ts';
 import { plusTage } from '../domain/datum.ts';
 import { ladeUebersicht } from './bestand.ts';
