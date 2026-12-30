@@ -9,7 +9,7 @@ export function Seitenkopf({ titel, text, aktionen }: { titel: string; text?: Re
       <title>{`${titel} – RegalRadar`}</title>
       <div className="max-w-2xl">
         <h1 className="text-4xl leading-none sm:text-5xl">{titel}</h1>
-        {text && <p className="mt-2 text-grau">{text}</p>}
+        {text && <p className="mt-2 text-pretty text-grau">{text}</p>}
       </div>
       {aktionen && <div className="flex flex-wrap gap-2">{aktionen}</div>}
     </header>
@@ -28,7 +28,7 @@ export function Abschnitt({
   className?: string;
 }) {
   return (
-    <section className={`relative overflow-hidden rounded-xl bg-flaeche ${className}`}>
+    <section className={`relative overflow-clip rounded-xl bg-flaeche ${className}`}>
       {titel && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-linie px-5 py-3.5">
           <h2 className="text-xl">{titel}</h2>
