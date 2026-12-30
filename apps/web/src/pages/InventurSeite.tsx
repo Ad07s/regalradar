@@ -7,6 +7,9 @@ import { type Inventurzeile, useInventurBuchen, useInventurliste } from '../lib/
 
 const mitVorzeichen = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
 
+/** Eine Zeile ist, was man im Regal unterscheiden kann: Artikel und MHD. */
+const schluessel = (z: Inventurzeile) => `${z.artikelId}/${z.mhd}`;
+
 interface Zaehlung {
   gezaehlt: string;
   /** Buchbestand beim Eintippen. Ändert er sich bis zum Buchen, lehnt der Server die Zählung ab. */
@@ -17,7 +20,7 @@ export function InventurSeite() {
   const { data, isPending, error } = useInventurliste();
   const buchen = useInventurBuchen();
   const fuehreAus = useAktion();
-  const [zaehlungen, setZaehlungen] = useState<Record<number, Zaehlung>>({});
+  const [zaehlungen, setZaehlungen] = useState<Record<string, Zaehlung>>({});
   const [kategorie, setKategorie] = useState<string | null>(null);
   const [rueckfrage, setRueckfrage] = useState(false);
 
@@ -37,7 +40,7 @@ export function InventurSeite() {
   const gruppen = Map.groupBy(data, (z) => z.kategorie);
   const aktuelle = kategorie !== null && gruppen.has(kategorie) ? kategorie : data[0]!.kategorie;
   const gezaehlt = data.flatMap((z) => {
-    const zaehlung = zaehlungen[z.chargeId];
+    const zaehlung = zaehlungen[schluessel(z)];
     if (!zaehlung?.gezaehlt) return [];
     const menge = Number(zaehlung.gezaehlt);
     return { ...z, gezaehlt: menge, erwartet: zaehlung.erwartet, differenz: menge - zaehlung.erwartet };
@@ -47,10 +50,13 @@ export function InventurSeite() {
 
   async function buche() {
     const geklappt = await fuehreAus(
-      () => buchen.mutateAsync(gezaehlt.map(({ chargeId, erwartet, gezaehlt }) => ({ chargeId, erwartet, gezaehlt }))),
+      () =>
+        buchen.mutateAsync(
+          gezaehlt.map(({ artikelId, mhd, erwartet, gezaehlt }) => ({ artikelId, mhd, erwartet, gezaehlt })),
+        ),
       (r) =>
         r.abweichungen === 0
-          ? `${anzahl(r.gezaehlt, 'Charge', 'Chargen')} gezählt, alles stimmt`
+          ? `${anzahl(r.gezaehlt, 'Position', 'Positionen')} gezählt, alles stimmt`
           : `Inventur gebucht: ${anzahl(r.abweichungen, 'Abweichung', 'Abweichungen')}, ${euro(r.differenzCent)}`,
     );
     if (geklappt) setZaehlungen({});
@@ -67,7 +73,7 @@ export function InventurSeite() {
         <nav aria-label="Kategorien" className="overflow-x-auto">
           <ul className="flex gap-1 lg:flex-col">
             {[...gruppen].map(([name, zeilen]) => {
-              const fertig = zeilen.filter((z) => zaehlungen[z.chargeId]?.gezaehlt).length;
+              const fertig = zeilen.filter((z) => zaehlungen[schluessel(z)]?.gezaehlt).length;
               return (
                 <li key={name}>
                   <button
@@ -102,11 +108,11 @@ export function InventurSeite() {
               <tbody>
                 {gruppen.get(aktuelle)!.map((z) => (
                   <Zeile
-                    key={z.chargeId}
+                    key={schluessel(z)}
                     zeile={z}
-                    zaehlung={zaehlungen[z.chargeId]}
+                    zaehlung={zaehlungen[schluessel(z)]}
                     onZaehlung={(gezaehlt) =>
-                      setZaehlungen((alle) => ({ ...alle, [z.chargeId]: { gezaehlt, erwartet: z.menge } }))
+                      setZaehlungen((alle) => ({ ...alle, [schluessel(z)]: { gezaehlt, erwartet: z.menge } }))
                     }
                   />
                 ))}
@@ -115,7 +121,7 @@ export function InventurSeite() {
           </div>
           <div className="sticky bottom-16 flex flex-wrap items-center justify-between gap-4 border-t border-linie bg-vertieft px-5 py-4 lg:bottom-0">
             <span>
-              <strong>{anzahl(gezaehlt.length, 'Charge', 'Chargen')}</strong> gezählt,{' '}
+              <strong>{anzahl(gezaehlt.length, 'Position', 'Positionen')}</strong> gezählt,{' '}
               {anzahl(abweichend.length, 'Abweichung', 'Abweichungen')}
               {abweichend.length > 0 && ` (${euro(differenzCent)})`}
             </span>
@@ -142,7 +148,7 @@ export function InventurSeite() {
         <p>Der Bestand wird auf die gezählte Menge gesetzt.</p>
         <ul className="mt-3 max-h-60 space-y-1 overflow-y-auto text-tinte">
           {abweichend.map((z) => (
-            <li key={z.chargeId} className="flex justify-between gap-4">
+            <li key={schluessel(z)} className="flex justify-between gap-4">
               {z.name}
               <span className="shrink-0 font-semibold tabular-nums">{mitVorzeichen(z.differenz)}</span>
             </li>
@@ -175,11 +181,10 @@ function Zeile({
         <input
           aria-label={`Gezählte Menge ${z.name}${z.mhd ? `, MHD ${datum(z.mhd, true)}` : ''}`}
           className="eingabe w-18 text-right tabular-nums sm:w-20"
-          type="number"
-          min={0}
           inputMode="numeric"
+          maxLength={5}
           value={zaehlung?.gezaehlt ?? ''}
-          onChange={(e) => onZaehlung(e.target.value)}
+          onChange={(e) => onZaehlung(e.target.value.replace(/\D/g, ''))}
         />
       </td>
       <td

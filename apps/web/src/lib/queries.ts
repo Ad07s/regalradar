@@ -91,7 +91,7 @@ export const useLieferungEinbuchen = () =>
   );
 
 export const useInventurBuchen = () =>
-  useAenderung((zaehlungen: { chargeId: number; erwartet: number; gezaehlt: number }[]) =>
+  useAenderung((zaehlungen: { artikelId: number; mhd: string | null; erwartet: number; gezaehlt: number }[]) =>
     abruf(api.inventur.$post({ json: { zaehlungen } })),
   );
 
