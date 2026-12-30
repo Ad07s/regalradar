@@ -5,8 +5,10 @@ Alle Berechnungen sind *reine Funktionen* in [`apps/api/src/domain/`](../apps/ap
 ## 1. Durchschnittlicher Tagesverbrauch
 
 ```
-Tagesverbrauch = verkaufte Menge der letzten 30 Tage / 30
+Tagesverbrauch = verkaufte Menge im Beobachtungszeitraum / Tage im Beobachtungszeitraum
 ```
+
+Der Beobachtungszeitraum sind die letzten 30 Tage, heute eingeschlossen. Bei neuen Artikeln zählen nur die Tage seit der Einführung, sonst würde ihr Verbrauch unterschätzt. Mindestens sind es 7 Tage, damit ein einzelner guter Tag nicht zu einer riesigen Bestellung führt.
 
 ## 2. Meldebestand (Bestellpunktverfahren)
 
@@ -51,9 +53,19 @@ Beim Verkauf wird die Menge von der Charge mit dem **frühesten MHD** abgebucht.
 | 3 – 5 | bald | gelb |
 | > 5 | ok | grün |
 
-## 6. Rabattvorschlag
+## 6. Absatzprognose und Rabattvorschlag
 
-Konfigurierbare Regeln (Standard):
+Ein Rabatt kostet Marge. Er lohnt sich nur für Ware, die sonst übrig bliebe. Deshalb spielt die App den Abverkauf jeder Charge in FEFO-Reihenfolge durch:
+
+```
+Verkaufstage bis zum MHD = Resttage + 1        (am MHD selbst darf noch verkauft werden)
+Verkaufbar               = Tagesverbrauch × Verkaufstage − was frühere Chargen davon beanspruchen
+Bleibt übrig             = Menge − Verkaufbar  (mindestens 0)
+```
+
+Beispiel: 4 Verkäufe am Tag. Charge 1 hat 8 Stück und noch 2 Resttage, Charge 2 hat 15 Stück und noch 4 Resttage. Charge 1 wird leer (3 Tage × 4 = 12 ≥ 8). Bis zum MHD von Charge 2 gehen insgesamt 5 × 4 = 20 Stück weg, davon 8 aus Charge 1. Bleiben 12 für Charge 2, also bleiben dort **3 Stück übrig**.
+
+Bleibt nichts übrig, schlägt die App keinen Rabatt vor. Sonst gelten die einstellbaren Regeln (Standard):
 
 | Resttage ≤ | Rabatt |
 |---|---|
@@ -61,7 +73,7 @@ Konfigurierbare Regeln (Standard):
 | 3 | 30 % |
 | 5 | 20 % |
 
-Es gilt die erste Regel, deren Grenze passt (kleinste Resttage zuerst).
+Es gilt die erste Regel, deren Grenze passt (kleinste Resttage zuerst). Dass ein Rabatt die Nachfrage steigert, rechnet die Prognose bewusst nicht ein: Dafür fehlen Erfahrungswerte.
 
 ## 7. ABC-Analyse
 
@@ -73,11 +85,30 @@ Artikel werden nach ihrem **Umsatz der letzten 30 Tage** absteigend sortiert und
 
 Typisches Ergebnis: Wenige A-Artikel bringen den Großteil des Umsatzes – um die muss man sich am meisten kümmern.
 
-## 8. Kennzahlen im Dashboard
+## 8. Kennzahlen
+
+Alle Beträge werden mit den Preisen **zum Buchungszeitpunkt** gerechnet. Eine spätere Preisänderung verändert alte Umsätze nicht.
 
 | Kennzahl | Berechnung |
 |---|---|
-| Bestandswert | Σ (Chargenmenge × Einkaufspreis) |
-| Abschrift (30 T.) | Σ (abgeschriebene Menge × Einkaufspreis) |
-| **Vermiedene Abschrift (30 T.)** | Σ (rabattiert verkaufte Menge × Einkaufspreis) – diese Ware wäre sonst im Müll gelandet |
-| Abschriftquote | Abschriftwert / (Abschriftwert + Wareneinsatz der Verkäufe) |
+| Umsatz | Σ (verkaufte Menge × kassierter Preis nach Rabatt) |
+| Wareneinsatz | Σ (verkaufte Menge × Einkaufspreis) |
+| Rohertrag | Umsatz − Wareneinsatz − Abschriften |
+| Warenwert im Lager | Σ (Chargenmenge × Einkaufspreis) |
+| Abgeschrieben | Σ (abgeschriebene Menge × Einkaufspreis) |
+| Abschriftquote | Abschriften / (Abschriften + Wareneinsatz) |
+| Mit Rabatt noch verkauft | Σ (rabattiert verkaufte Menge × Einkaufspreis) |
+| Droht abzulaufen | Σ (voraussichtlich übrige Menge × Einkaufspreis) |
+
+„Mit Rabatt noch verkauft“ ist eine Obergrenze für die vermiedene Abschrift: Ein Teil dieser Ware wäre vielleicht auch ohne Rabatt verkauft worden.
+
+Die Auswertung vergleicht mit dem gleich langen Zeitraum davor, aber nur, wenn dieser vollständig erfasst ist.
+
+## 9. Inventur
+
+Gezählt wird, was man im Regal unterscheiden kann: Artikel und MHD. Dahinter können mehrere Lieferungen (Chargen) stecken. Die Differenz wird deshalb verteilt:
+
+- **Fehlbestand** wird von der ältesten Charge zuerst abgezogen, denn die wird auch zuerst verkauft.
+- **Mehrbestand** wird der neuesten Charge gutgeschrieben.
+
+Ändert sich der Bestand zwischen Zählen und Buchen, lehnt der Server die Zählung ab. Sonst würde ein Verkauf in der Zwischenzeit als Fehlbestand gebucht.

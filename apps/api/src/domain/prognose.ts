@@ -1,5 +1,5 @@
 // Absatzprognose: Wie viel Stück einer Charge bleiben voraussichtlich übrig, wenn das MHD erreicht ist?
-// Siehe docs/fachlogik.md §7.
+// Siehe docs/fachlogik.md §6.
 import type { ChargeFuerEntnahme } from './fefo.ts';
 import { fefoReihenfolge } from './fefo.ts';
 import { restTage } from './mhd.ts';
