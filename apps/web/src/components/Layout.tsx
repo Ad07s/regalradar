@@ -80,7 +80,7 @@ export function Layout() {
 
       <main
         id="inhalt"
-        className="mx-auto w-full max-w-7xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-16 print:p-0"
+        className="mx-auto w-full min-w-0 max-w-7xl px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-16 print:p-0"
       >
         <Suspense fallback={<Laden />}>
           <Outlet />

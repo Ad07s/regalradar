@@ -24,7 +24,7 @@ export function MhdSchiene({ eintraege, heute }: { eintraege: MhdEintrag[]; heut
       aria-label="Ware nach Mindesthaltbarkeitsdatum"
       className="-mx-4 overflow-x-auto px-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0"
     >
-      <ol className="grid min-w-[68rem] grid-cols-8 lg:min-w-[60rem]">
+      <ol className="grid min-w-[68rem] grid-cols-8 lg:min-w-[56rem]">
         {faecher.map((fach) => (
           <li key={fach.id} className="flex flex-col">
             <ul className="flex min-h-36 flex-1 flex-col justify-end gap-1.5 px-1 pb-1.5">
