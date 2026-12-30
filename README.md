@@ -2,6 +2,8 @@
 
 **Filial-Warenwirtschaft mit MHD-Management.** RegalRadar zeigt einer Drogerie- oder Supermarktfiliale, was heute zu tun ist: welche Ware abgelaufen ist, was reduziert werden sollte, bevor es im Müll landet, und welche Artikel nachbestellt werden müssen.
 
+**[Live-Demo öffnen](https://ad07s.github.io/regalradar/)** – läuft komplett im Browser, ohne Anmeldung. Neu laden setzt die Testdaten zurück.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/heute-dunkel.png">
   <img src="docs/screenshots/heute.png" alt="Startseite: Ware steht auf einer Regalschiene am Tag ihres Mindesthaltbarkeitsdatums">
