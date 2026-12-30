@@ -27,7 +27,7 @@ Zielbestand  = ⌈Tagesverbrauch × (Lieferzeit + Bestellzyklus)⌉ + Sicherheit
 Bestellmenge = Zielbestand − verfügbarer Bestand
 ```
 
-Der Bestellzyklus ist 7 Tage (einmal pro Woche wird bestellt). So reicht die Ware bis zur nächsten Lieferung.
+Der Bestellzyklus ist normalerweise 7 Tage (einmal pro Woche wird bestellt). So reicht die Ware bis zur nächsten Lieferung. Frischware wird öfter und in kleineren Mengen bestellt: spätestens nach einem Drittel ihrer Haltbarkeit (Brot mit 5 Tagen täglich, Joghurt mit 14 Tagen alle 4 Tage).
 
 **Bei MHD-Artikeln** wird die Bestellmenge zusätzlich begrenzt: Wir bestellen höchstens so viel, wie wir innerhalb der Haltbarkeit verkaufen können. Sonst bestellen wir uns die Abschrift von morgen.
 

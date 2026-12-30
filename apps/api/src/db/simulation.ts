@@ -2,8 +2,9 @@
 // Abschriften und Nachbestellungen. Dabei rechnen dieselben Fachfunktionen wie in der echten App,
 // deshalb sind die Daten in sich stimmig.
 //
-// Damit es in der Demo etwas zu tun gibt, ist in den letzten Tagen manches liegen geblieben: Rabatte und
-// Abschriften enden 3 Tage vor heute, Nachbestellungen haltbarer Ware ebenso.
+// Damit es in der Demo etwas zu tun gibt, läuft die Filiale nicht perfekt: Frischware wurde nach Gefühl
+// und damit oft zu großzügig bestellt, und in den letzten Tagen sind Rabatte, Abschriften und
+// Nachbestellungen liegen geblieben.
 
 import { isoDatum, plusTage, tagesbeginn, wochentag } from '../domain/datum.ts';
 import { berechneDisposition } from '../domain/disposition.ts';
@@ -14,11 +15,13 @@ import type { bestellposition, bestellung, charge, lagerbewegung } from './schem
 
 const SIMULATIONSTAGE = 90;
 const LETZTER_PFLEGETAG = -3;
-const LETZTER_BESTELLTAG_HALTBAR = -3;
+const LETZTER_BESTELLTAG_HALTBAR = -2;
 /** Artikel mit höchstens so vielen Tagen Haltbarkeit gelten als Frischware und werden täglich disponiert. */
 const FRISCH_BIS_TAGE = 30;
 const OEFFNUNG = { von: 8, bis: 20 };
 const BRUCH_WAHRSCHEINLICHKEIT = 0.003;
+/** Frischware wird in der Simulation um bis zu diesen Faktor zu großzügig bestellt. */
+const MAX_UEBERBESTELLUNG = 2.6;
 
 type Artikel = (typeof KATALOG)[number]['artikel'];
 type Charge = Required<typeof charge.$inferInsert>;
@@ -145,7 +148,8 @@ export function simuliere(jetzt: Date) {
       if (!d.bestellen) continue;
       let ankunft = plusTage(tag, a.lieferzeitTage);
       while (istGeschlossen(ankunft)) ankunft = plusTage(ankunft, 1);
-      bestellt.push({ bestellungId, artikel: a, menge: d.bestellmenge, ankunft });
+      const faktor = frisch ? 1 + zufall() * (MAX_UEBERBESTELLUNG - 1) : 1;
+      bestellt.push({ bestellungId, artikel: a, menge: Math.round(d.bestellmenge * faktor), ankunft });
     }
     if (bestellt.length === 0) return;
     bestellungen.push({ id: bestellungId, status: 'OFFEN', erstelltAm: uhrzeit(tag, 19, 0), geliefertAm: null });

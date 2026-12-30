@@ -1,7 +1,16 @@
 // Disposition: Meldebestand und Bestellvorschlag (Bestellpunktverfahren). Siehe docs/fachlogik.md §1–3.
 
 export const BETRACHTUNGSZEITRAUM_TAGE = 30;
-export const BESTELLZYKLUS_TAGE = 7;
+const BESTELLZYKLUS_TAGE = 7;
+
+/**
+ * Wie viele Tage eine Bestellung abdecken soll: normalerweise eine Woche. Frischware wird öfter und dafür
+ * in kleineren Mengen bestellt, spätestens nach einem Drittel ihrer Haltbarkeit.
+ */
+export function bestellzyklus(haltbarkeitTage: number | null): number {
+  if (haltbarkeitTage === null) return BESTELLZYKLUS_TAGE;
+  return Math.min(BESTELLZYKLUS_TAGE, Math.max(1, Math.floor(haltbarkeitTage / 3)));
+}
 
 export function tagesverbrauch(verkaufteMenge: number, tage = BETRACHTUNGSZEITRAUM_TAGE): number {
   return tage > 0 ? verkaufteMenge / tage : 0;
@@ -16,7 +25,6 @@ export interface DispositionsEingabe {
   bestand: number;
   /** bereits bestellt, aber noch nicht geliefert */
   offeneMenge: number;
-  bestellzyklusTage?: number;
 }
 
 export interface Disposition {
@@ -31,7 +39,7 @@ export interface Disposition {
 }
 
 export function berechneDisposition(e: DispositionsEingabe): Disposition {
-  const zyklus = e.bestellzyklusTage ?? BESTELLZYKLUS_TAGE;
+  const zyklus = bestellzyklus(e.haltbarkeitTage);
   const meldebestand = Math.ceil(e.tagesverbrauch * e.lieferzeitTage) + e.sicherheitsbestand;
   const zielbestand = Math.ceil(e.tagesverbrauch * (e.lieferzeitTage + zyklus)) + e.sicherheitsbestand;
   const verfuegbar = e.bestand + e.offeneMenge;

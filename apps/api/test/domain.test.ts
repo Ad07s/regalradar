@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { abcAnalyse } from '../src/domain/abc.ts';
 import { isoDatum, plusTage, tagesbeginn, tageZwischen, wochentag } from '../src/domain/datum.ts';
-import { berechneDisposition, tagesverbrauch } from '../src/domain/disposition.ts';
+import { berechneDisposition, bestellzyklus, tagesverbrauch } from '../src/domain/disposition.ts';
 import { eanMitPruefziffer, istGueltigeEan } from '../src/domain/ean.ts';
 import { fefoReihenfolge, planeEntnahme } from '../src/domain/fefo.ts';
 import {
@@ -172,9 +172,20 @@ describe('Disposition', () => {
     expect(d.bestellen).toBe(false);
   });
 
+  it.each([
+    [null, 7],
+    [300, 7],
+    [14, 4],
+    [5, 1],
+    [1, 1],
+  ])('bestellt Ware mit %s Tagen Haltbarkeit alle %i Tage', (haltbarkeit, zyklus) => {
+    expect(bestellzyklus(haltbarkeit)).toBe(zyklus);
+  });
+
   it('bestellt bei MHD-Ware nicht mehr, als in der Haltbarkeit verkauft werden kann', () => {
-    const d = berechneDisposition({ ...basis, bestand: 0, haltbarkeitTage: 5 });
-    expect(d.bestellmenge).toBe(20); // statt 46
+    const d = berechneDisposition({ ...basis, sicherheitsbestand: 30, bestand: 0, haltbarkeitTage: 5 });
+    expect(d.zielbestand).toBe(46); // 4 × (3 + 1) + 30
+    expect(d.bestellmenge).toBe(20); // höchstens 4 × 5
   });
 
   it('zieht bei MHD-Ware den Restbestand ab, der wegen FEFO zuerst verkauft wird', () => {
@@ -182,7 +193,7 @@ describe('Disposition', () => {
     const d = berechneDisposition({
       tagesverbrauch: 4,
       lieferzeitTage: 1,
-      sicherheitsbestand: 10,
+      sicherheitsbestand: 30,
       haltbarkeitTage: 5,
       bestand: 14,
       offeneMenge: 0,
