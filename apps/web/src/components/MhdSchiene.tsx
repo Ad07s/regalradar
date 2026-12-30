@@ -57,7 +57,9 @@ function Schild({ eintrag: e }: { eintrag: MhdEintrag }) {
       className={`block rounded-md px-2.5 py-2 shadow-schild hover:outline-2 hover:outline-akzent ${reduziert ? 'bg-etikett text-etikett-tinte' : 'bg-flaeche'}`}
     >
       <span className="line-clamp-2 text-sm leading-tight schmal">{e.artikelName}</span>
-      <span className={`mt-1 flex items-baseline justify-between gap-1 text-xs ${reduziert ? '' : 'text-grau'}`}>
+      <span
+        className={`mt-1 flex flex-wrap items-baseline justify-between gap-x-1 text-xs whitespace-nowrap ${reduziert ? '' : 'text-grau'}`}
+      >
         <span className="tabular-nums">{e.menge} Stück</span>
         {reduziert && <span className="text-sm schmal">−{e.rabattProzent} %</span>}
       </span>
@@ -68,7 +70,7 @@ function Schild({ eintrag: e }: { eintrag: MhdEintrag }) {
       )}
       {vorschlag && (
         <span className="mt-1.5 block rounded-sm border border-dashed border-current px-1.5 py-0.5 text-center text-xs font-semibold">
-          −{e.rabattVorschlag} % empfohlen
+          −{e.rabattVorschlag}&nbsp;% empfohlen
         </span>
       )}
     </Link>
