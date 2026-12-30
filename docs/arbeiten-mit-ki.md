@@ -40,7 +40,15 @@ Die erste Version der KI lief und bestand alle Tests, enthielt aber trotzdem Feh
 | Offene Bestellungen verschwanden ab der 51. aus der Liste | Offene Bestellungen werden immer vollständig angezeigt |
 | Die Inventur führte denselben Artikel mehrfach auf | Gezählt wird pro Artikel und Mindesthaltbarkeitsdatum |
 
-Für die behobenen Fehler gibt es automatische Tests, ebenso dafür, dass Mengen mit Nachkommastellen, null oder negative Mengen abgelehnt werden.
+Für die behobenen Fehler gibt es automatische Tests.
+
+### Beispiel: ungültige Mengen
+
+So lief eine Verbesserung ab, die auf meinen Hinweis zurückgeht:
+
+1. **Mein Hinweis:** Ware darf nur in ganzen Stücken ge- und verkauft werden. Eine Menge wie 88,2 Äpfel darf nicht möglich sein.
+2. **Prüfung:** Die App lehnte solche Mengen bereits ab, die Fehlermeldung war aber unverständlich, und es fehlten gezielte Tests.
+3. **Verbesserung:** Die Meldung lautet jetzt „nur ganze Stückzahlen möglich“. Automatische Tests stellen sicher, dass Nachkommastellen und negative Mengen bei jeder Buchung abgelehnt werden. Die Menge 0 ist nur bei der Inventur erlaubt, weil ein Regal leer sein kann.
 
 ## Technische Entscheidungen
 
