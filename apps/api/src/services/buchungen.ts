@@ -1,6 +1,6 @@
 // Schreibende Vorgänge im Lager: Wareneingang, Verkauf, Rabatt, Abschrift.
 // Jede Bestandsänderung erzeugt zusätzlich eine Lagerbewegung (Buchungsjournal).
-import { and, asc, eq, gt, gte, lt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { Charge, NeuerArtikel } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
@@ -63,10 +63,13 @@ export async function bucheVerkauf(db: Db, e: { artikelId: number; menge: number
   const a = await holeArtikel(db, e.artikelId);
 
   return db.transaction(async (tx) => {
+    // Chargen sperren: Parallele Verkäufe desselben Artikels warten und rechnen dann mit dem neuen Bestand.
     const chargen = await tx
       .select()
       .from(charge)
-      .where(and(eq(charge.artikelId, a.id), gt(charge.menge, 0)));
+      .where(and(eq(charge.artikelId, a.id), gt(charge.menge, 0)))
+      .orderBy(asc(charge.id))
+      .for('update');
     const plan = planeEntnahme(chargen, e.menge, heute);
     if (!plan.ok) {
       throw new FachlicherFehler(`Nicht genug verkaufbare Ware: nur ${plan.verfuegbar} Stück verfügbar`, 409);
@@ -74,24 +77,20 @@ export async function bucheVerkauf(db: Db, e: { artikelId: number; menge: number
 
     const ergebnis = [];
     for (const { chargeId, menge } of plan.entnahmen) {
-      // Bedingtes Update: schützt vor negativem Bestand, falls parallel gebucht wird.
-      const [aktualisiert] = await tx
+      const { rabattProzent } = chargen.find((c) => c.id === chargeId)!;
+      await tx
         .update(charge)
         .set({ menge: sql`${charge.menge} - ${menge}` })
-        .where(and(eq(charge.id, chargeId), gte(charge.menge, menge)))
-        .returning();
-      if (!aktualisiert)
-        throw new FachlicherFehler('Bestand wurde zwischenzeitlich geändert – bitte erneut versuchen', 409);
-
+        .where(eq(charge.id, chargeId));
       await tx.insert(lagerbewegung).values({
         artikelId: a.id,
         chargeId,
         typ: 'VERKAUF',
         menge,
-        rabattProzent: aktualisiert.rabattProzent,
+        rabattProzent,
         zeitpunkt: jetzt,
       });
-      ergebnis.push({ chargeId, menge, rabattProzent: aktualisiert.rabattProzent });
+      ergebnis.push({ chargeId, menge, rabattProzent });
     }
     return ergebnis;
   });

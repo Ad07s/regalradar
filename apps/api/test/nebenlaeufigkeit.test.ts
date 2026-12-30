@@ -17,13 +17,12 @@ describe.skipIf(!url)('Gleichzeitige Buchungen', () => {
 
   const bestand = async (id: number) => (await t.anfrage('GET', `/api/artikel/${id}`)).daten.artikel.bestand;
 
-  it('verkaufen nie mehr, als da ist', async () => {
+  it('verkaufen genau das, was da ist – nicht mehr und nicht weniger', async () => {
     const artikelId = await t.neuerArtikel();
     await t.anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 5, mhd: '2026-03-20' });
     const status = await gleichzeitig(8, () => t.anfrage('POST', '/api/lager/verkauf', { artikelId, menge: 1 }));
-    const erfolgreich = status.filter((s) => s === 201).length;
-    expect(await bestand(artikelId)).toBe(5 - erfolgreich);
-    expect(erfolgreich).toBeLessThanOrEqual(5);
+    expect(status).toEqual([201, 201, 201, 201, 201, 409, 409, 409]);
+    expect(await bestand(artikelId)).toBe(0);
   });
 
   it('buchen eine Lieferung nur einmal ein', async () => {
