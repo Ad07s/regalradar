@@ -295,6 +295,22 @@ describe('Rabattvorschlag mit Prognose', () => {
   });
 });
 
+describe('Alle Rabattvorschläge übernehmen', () => {
+  it('setzt offene Vorschläge und senkt nie einen höheren Rabatt', async () => {
+    const [a, b] = [await t.neuerArtikel(), await t.neuerArtikel()];
+    const c1 = await anfrage('POST', '/api/lager/wareneingang', { artikelId: a, menge: 4, mhd: '2026-03-12' });
+    const c2 = await anfrage('POST', '/api/lager/wareneingang', { artikelId: b, menge: 4, mhd: '2026-03-12' });
+    await anfrage('POST', `/api/mhd/chargen/${c2.daten.id}/rabatt`, { rabattProzent: 70 });
+
+    expect((await anfrage('POST', '/api/mhd/vorschlaege-uebernehmen')).daten.anzahl).toBeGreaterThan(0);
+    const { daten } = await anfrage('GET', '/api/mhd?maxTage=5');
+    const rabatt = (id: number) => daten.find((m: { chargeId: number }) => m.chargeId === id).rabattProzent;
+    expect(rabatt(c1.daten.id)).toBe(30);
+    expect(rabatt(c2.daten.id)).toBe(70);
+    expect((await anfrage('POST', '/api/mhd/vorschlaege-uebernehmen')).daten.anzahl).toBe(0);
+  });
+});
+
 describe('Auswertung', () => {
   it('ist in sich stimmig: Kategorien, Artikel und Tage ergeben dieselbe Summe', async () => {
     const d = await verbinde('memory');

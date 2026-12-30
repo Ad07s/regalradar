@@ -27,9 +27,11 @@ import {
   bucheWareneingang,
   ersetzeRabattregeln,
   legeArtikelAn,
+  MAX_VORSCHAU_TAGE,
   schreibeAb,
   schreibeAbgelaufeneAb,
   setzeRabatt,
+  uebernehmeRabattvorschlaege,
 } from './services/buchungen.ts';
 import { ladeDashboard } from './services/dashboard.ts';
 import { FachlicherFehler } from './services/fehler.ts';
@@ -147,6 +149,7 @@ const mhdRoutes = new Hono<Env>()
     validiere('json', z.object({ menge: menge.optional(), grund: z.string().trim().min(2).max(100) })),
     async (c) => c.json(await schreibeAb(c.var.db, c.req.valid('param').id, c.req.valid('json'), c.var.jetzt)),
   )
+  .post('/vorschlaege-uebernehmen', async (c) => c.json(await uebernehmeRabattvorschlaege(c.var.db, c.var.heute)))
   .post('/abgelaufene-abschreiben', async (c) =>
     c.json(await schreibeAbgelaufeneAb(c.var.db, c.var.heute, c.var.jetzt)),
   );
@@ -160,7 +163,10 @@ const rabattregelRoutes = new Hono<Env>()
       z.object({
         regeln: z
           .array(
-            z.object({ maxRestTage: z.number().int().min(0).max(30), rabattProzent: z.number().int().min(1).max(90) }),
+            z.object({
+              maxRestTage: z.number().int().min(0).max(MAX_VORSCHAU_TAGE),
+              rabattProzent: z.number().int().min(1).max(90),
+            }),
           )
           .max(10),
       }),

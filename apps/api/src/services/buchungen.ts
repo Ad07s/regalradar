@@ -6,7 +6,11 @@ import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { preisNachRabatt, type RegelEingabe, restTage } from '../domain/mhd.ts';
+import { ladeMhdListe } from './bestand.ts';
 import { FachlicherFehler, istDoppelt, nichtGefunden } from './fehler.ts';
+
+/** Rabattregeln dürfen höchstens so viele Tage vor dem MHD greifen. */
+export const MAX_VORSCHAU_TAGE = 30;
 
 async function holeArtikel(db: Db, id: number) {
   const [a] = await db.select().from(artikel).where(eq(artikel.id, id));
@@ -133,6 +137,17 @@ export async function setzeRabatt(db: Db, chargeId: number, rabattProzent: numbe
   }
   const [aktualisiert] = await db.update(charge).set({ rabattProzent }).where(eq(charge.id, chargeId)).returning();
   return aktualisiert!;
+}
+
+/** Übernimmt alle Rabattvorschläge, die höher sind als der aktuelle Rabatt. */
+export async function uebernehmeRabattvorschlaege(db: Db, heute: string) {
+  return db.transaction(async (tx) => {
+    const offen = (await ladeMhdListe(tx, heute, MAX_VORSCHAU_TAGE)).filter((m) => m.rabattVorschlag > m.rabattProzent);
+    for (const m of offen) {
+      await tx.update(charge).set({ rabattProzent: m.rabattVorschlag }).where(eq(charge.id, m.chargeId));
+    }
+    return { anzahl: offen.length };
+  });
 }
 
 /** Schreibt eine Charge ganz oder teilweise ab (z. B. MHD abgelaufen, beschädigt). */
