@@ -33,6 +33,7 @@ interface OffenePosition {
   artikel: Artikel;
   menge: number;
   ankunft: string;
+  position: Position;
 }
 
 const FEIERTAGE = ['01-01', '01-06', '05-01', '10-03', '11-01', '12-25', '12-26'];
@@ -82,6 +83,7 @@ export function simuliere(jetzt: Date) {
       const b = bestellungen[p.bestellungId - 1]!;
       b.status = 'GELIEFERT';
       b.geliefertAm = uhrzeit(tag, 7, 15);
+      p.position.gelieferteMenge = p.menge;
     }
     unterwegs = unterwegs.filter((p) => p.ankunft !== tag);
   }
@@ -149,11 +151,13 @@ export function simuliere(jetzt: Date) {
       let ankunft = plusTage(tag, a.lieferzeitTage);
       while (istGeschlossen(ankunft)) ankunft = plusTage(ankunft, 1);
       const faktor = frisch ? 1 + zufall() * (MAX_UEBERBESTELLUNG - 1) : 1;
-      bestellt.push({ bestellungId, artikel: a, menge: Math.round(d.bestellmenge * faktor), ankunft });
+      const menge = Math.round(d.bestellmenge * faktor);
+      const position = { bestellungId, artikelId: a.id, menge, gelieferteMenge: null };
+      bestellt.push({ bestellungId, artikel: a, menge, ankunft, position });
     }
     if (bestellt.length === 0) return;
     bestellungen.push({ id: bestellungId, status: 'OFFEN', erstelltAm: uhrzeit(tag, 19, 0), geliefertAm: null });
-    positionen.push(...bestellt.map((p) => ({ bestellungId, artikelId: p.artikel.id, menge: p.menge })));
+    positionen.push(...bestellt.map((p) => p.position));
     unterwegs.push(...bestellt);
   }
 

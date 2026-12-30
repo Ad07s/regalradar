@@ -1,9 +1,10 @@
 // Bestellvorschläge, Bestellungen anlegen und Lieferungen einbuchen.
-import { desc, eq, inArray, ne } from 'drizzle-orm';
+import { asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { artikel, bestellposition, bestellung, charge, lagerbewegung } from '../db/schema.ts';
+import { artikel, bestellposition, bestellung } from '../db/schema.ts';
 import { plusTage } from '../domain/datum.ts';
 import { ladeUebersicht } from './bestand.ts';
+import { lagereEin } from './buchungen.ts';
 import { FachlicherFehler, nichtGefunden } from './fehler.ts';
 
 export async function ladeBestellvorschlaege(db: Db, heute: string) {
@@ -51,6 +52,8 @@ export async function ladeBestellungen(db: Db) {
       artikelId: bestellposition.artikelId,
       name: artikel.name,
       menge: bestellposition.menge,
+      gelieferteMenge: bestellposition.gelieferteMenge,
+      haltbarkeitTage: artikel.haltbarkeitTage,
       einkaufspreisCent: artikel.einkaufspreisCent,
     })
     .from(bestellposition)
@@ -60,7 +63,8 @@ export async function ladeBestellungen(db: Db) {
         bestellposition.bestellungId,
         kopf.map((k) => k.id),
       ),
-    );
+    )
+    .orderBy(asc(bestellposition.id));
 
   return kopf.map((k) => {
     const pos = positionen.filter((p) => p.bestellungId === k.id);
@@ -113,42 +117,50 @@ export async function storniereBestellung(db: Db, id: number, jetzt: Date) {
   });
 }
 
-/** Lieferung einer Bestellung: legt je Position eine Charge an (MHD = heute + Haltbarkeit). */
-export async function liefereBestellung(db: Db, id: number, heute: string, jetzt: Date) {
+export interface LieferPosition {
+  artikelId: number;
+  menge: number;
+  mhd?: string | null;
+}
+
+/**
+ * Bucht die Lieferung einer Bestellung ein und legt je Position eine Charge an.
+ * `abweichungen` enthält Positionen, bei denen Menge oder MHD anders sind als erwartet. Für alle anderen
+ * gilt: bestellte Menge, MHD = heute + übliche Haltbarkeit.
+ */
+export async function liefereBestellung(
+  db: Db,
+  id: number,
+  abweichungen: LieferPosition[],
+  heute: string,
+  jetzt: Date,
+) {
   return db.transaction(async (tx) => {
     await sperreOffeneBestellung(tx, id);
     const positionen = await tx
-      .select({
-        artikelId: bestellposition.artikelId,
-        menge: bestellposition.menge,
-        haltbarkeitTage: artikel.haltbarkeitTage,
-        einkaufspreisCent: artikel.einkaufspreisCent,
-      })
+      .select({ position: bestellposition, artikel })
       .from(bestellposition)
       .innerJoin(artikel, eq(artikel.id, bestellposition.artikelId))
       .where(eq(bestellposition.bestellungId, id));
 
-    for (const p of positionen) {
-      const [c] = await tx
-        .insert(charge)
-        .values({
-          artikelId: p.artikelId,
-          menge: p.menge,
-          mhd: p.haltbarkeitTage === null ? null : plusTage(heute, p.haltbarkeitTage),
-          eingangsdatum: heute,
-        })
-        .returning();
-      await tx.insert(lagerbewegung).values({
-        artikelId: p.artikelId,
-        chargeId: c!.id,
-        typ: 'EINGANG',
-        menge: p.menge,
-        einkaufspreisCent: p.einkaufspreisCent,
-        grund: `Lieferung zu Bestellung #${id}`,
-        zeitpunkt: jetzt,
-      });
+    const abweichung = new Map(abweichungen.map((a) => [a.artikelId, a]));
+    for (const artikelId of abweichung.keys()) {
+      if (!positionen.some((p) => p.artikel.id === artikelId)) {
+        throw new FachlicherFehler('Die Lieferung enthält einen Artikel, der nicht bestellt war');
+      }
+    }
+
+    let eingebucht = 0;
+    for (const { position, artikel: a } of positionen) {
+      const geliefert = abweichung.get(a.id);
+      const menge = geliefert?.menge ?? position.menge;
+      await tx.update(bestellposition).set({ gelieferteMenge: menge }).where(eq(bestellposition.id, position.id));
+      if (menge === 0) continue; // nicht mitgekommen
+      const mhd = geliefert?.mhd ?? (a.haltbarkeitTage === null ? null : plusTage(heute, a.haltbarkeitTage));
+      await lagereEin(tx, a, { menge, mhd, grund: `Lieferung zu Bestellung #${id}` }, heute, jetzt);
+      eingebucht++;
     }
     await tx.update(bestellung).set({ status: 'GELIEFERT', geliefertAm: jetzt }).where(eq(bestellung.id, id));
-    return { id, eingebuchtePositionen: positionen.length };
+    return { id, eingebuchtePositionen: eingebucht };
   });
 }

@@ -28,7 +28,7 @@ describe.skipIf(!url)('Gleichzeitige Buchungen', () => {
   it('buchen eine Lieferung nur einmal ein', async () => {
     const artikelId = await t.neuerArtikel();
     const b = await t.anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId, menge: 10 }] });
-    const status = await gleichzeitig(4, () => t.anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`));
+    const status = await gleichzeitig(4, () => t.anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`, {}));
     expect(status).toEqual([200, 409, 409, 409]);
     expect(await bestand(artikelId)).toBe(10);
   });

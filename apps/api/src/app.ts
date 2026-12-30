@@ -163,8 +163,28 @@ const bestellRoutes = new Hono<Env>()
   .post('/:id/storno', validiere('param', idParam), async (c) =>
     c.json(await storniereBestellung(c.var.db, c.req.valid('param').id, c.var.jetzt)),
   )
-  .post('/:id/lieferung', validiere('param', idParam), async (c) =>
-    c.json(await liefereBestellung(c.var.db, c.req.valid('param').id, c.var.heute, c.var.jetzt)),
+  .post(
+    '/:id/lieferung',
+    validiere('param', idParam),
+    validiere(
+      'json',
+      z.object({
+        abweichungen: z
+          .array(z.object({ artikelId: id, menge: menge.or(z.literal(0)), mhd: isoDatumSchema.nullish() }))
+          .max(200)
+          .default([]),
+      }),
+    ),
+    async (c) =>
+      c.json(
+        await liefereBestellung(
+          c.var.db,
+          c.req.valid('param').id,
+          c.req.valid('json').abweichungen,
+          c.var.heute,
+          c.var.jetzt,
+        ),
+      ),
   );
 
 const routes = new Hono<Env>()

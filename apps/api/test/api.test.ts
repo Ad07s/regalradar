@@ -139,8 +139,8 @@ describe('Bestellungen', () => {
     const offen = await anfrage('GET', '/api/artikel');
     expect(offen.daten[0].offeneMenge).toBe(10);
 
-    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`)).status).toBe(200);
-    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`)).status).toBe(409);
+    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`, {})).status).toBe(200);
+    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`, {})).status).toBe(409);
 
     const nachher = await anfrage('GET', '/api/artikel');
     expect(nachher.daten[0].bestand).toBe(vorher + 10);
@@ -169,14 +169,55 @@ describe('Storno', () => {
 
     const storniert = (await neu()).daten.id;
     await anfrage('POST', `/api/bestellungen/${storniert}/storno`);
-    const lieferung = await anfrage('POST', `/api/bestellungen/${storniert}/lieferung`);
+    const lieferung = await anfrage('POST', `/api/bestellungen/${storniert}/lieferung`, {});
     expect(lieferung.status).toBe(409);
     expect(lieferung.daten.fehler).toContain('storniert');
 
     const geliefert = (await neu()).daten.id;
-    await anfrage('POST', `/api/bestellungen/${geliefert}/lieferung`);
+    await anfrage('POST', `/api/bestellungen/${geliefert}/lieferung`, {});
     expect((await anfrage('POST', `/api/bestellungen/${geliefert}/storno`)).status).toBe(409);
     expect((await anfrage('POST', '/api/bestellungen/9999/storno')).status).toBe(404);
+  });
+});
+
+describe('Teillieferung', () => {
+  it('übernimmt abweichende Mengen und das MHD vom Etikett', async () => {
+    const [brot, milch, tofu] = [await t.neuerArtikel(), await t.neuerArtikel(), await t.neuerArtikel()];
+    const b = await anfrage('POST', '/api/bestellungen', {
+      positionen: [brot, milch, tofu].map((artikelId) => ({ artikelId, menge: 10 })),
+    });
+    const r = await anfrage('POST', `/api/bestellungen/${b.daten.id}/lieferung`, {
+      abweichungen: [
+        { artikelId: brot, menge: 8, mhd: '2026-03-14' },
+        { artikelId: milch, menge: 0 },
+      ],
+    });
+    expect(r.daten.eingebuchtePositionen).toBe(2);
+
+    const chargen = async (id: number) => (await anfrage('GET', `/api/artikel/${id}`)).daten.chargen;
+    expect(await chargen(brot)).toMatchObject([{ menge: 8, mhd: '2026-03-14' }]);
+    expect(await chargen(milch)).toEqual([]);
+    expect(await chargen(tofu)).toMatchObject([{ menge: 10, mhd: '2026-03-24' }]); // heute + 14 Tage
+
+    const liste = await anfrage('GET', '/api/bestellungen');
+    const { positionen } = liste.daten.find((x: { id: number }) => x.id === b.daten.id);
+    expect(positionen.map((p: { gelieferteMenge: number }) => p.gelieferteMenge)).toEqual([8, 0, 10]);
+  });
+
+  it('bucht bei einem Fehler gar nichts ein', async () => {
+    const [a, b] = [await t.neuerArtikel(), await t.neuerArtikel()];
+    const best = await anfrage('POST', '/api/bestellungen', {
+      positionen: [
+        { artikelId: a, menge: 5 },
+        { artikelId: b, menge: 5 },
+      ],
+    });
+    const pfad = `/api/bestellungen/${best.daten.id}/lieferung`;
+    const alt = await anfrage('POST', pfad, { abweichungen: [{ artikelId: b, menge: 5, mhd: '2026-03-01' }] });
+    expect(alt.status).toBe(400);
+    expect((await anfrage('GET', `/api/artikel/${a}`)).daten.artikel.bestand).toBe(0);
+    const fremd = await anfrage('POST', pfad, { abweichungen: [{ artikelId: 9999, menge: 1 }] });
+    expect(fremd.status).toBe(400);
   });
 });
 

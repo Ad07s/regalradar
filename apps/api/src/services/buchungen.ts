@@ -2,7 +2,7 @@
 // Jede Bestandsänderung erzeugt zusätzlich eine Lagerbewegung (Buchungsjournal).
 import { and, asc, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import type { Charge, NeuerArtikel } from '../db/schema.ts';
+import type { Artikel, Charge, NeuerArtikel } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { preisNachRabatt, type RegelEingabe, restTage } from '../domain/mhd.ts';
@@ -24,39 +24,43 @@ export async function legeArtikelAn(db: Db, daten: Omit<NeuerArtikel, 'id'>) {
   }
 }
 
-export interface WareneingangEingabe {
-  artikelId: number;
-  menge: number;
-  mhd?: string | null;
-  grund?: string;
+export async function bucheWareneingang(
+  db: Db,
+  e: { artikelId: number; menge: number; mhd?: string | null },
+  heute: string,
+  jetzt: Date,
+) {
+  return db.transaction(async (tx) => {
+    const a = await holeArtikel(tx, e.artikelId);
+    return lagereEin(tx, a, { menge: e.menge, mhd: e.mhd ?? null, grund: 'Wareneingang' }, heute, jetzt);
+  });
 }
 
-export async function bucheWareneingang(db: Db, e: WareneingangEingabe, heute: string, jetzt: Date) {
-  const a = await holeArtikel(db, e.artikelId);
-  const mhd = e.mhd ?? null;
+/** Legt eine Charge an und schreibt den Eingang ins Journal. Muss in einer Transaktion laufen. */
+export async function lagereEin(
+  tx: Db,
+  a: Artikel,
+  { menge, mhd, grund }: { menge: number; mhd: string | null; grund: string },
+  heute: string,
+  jetzt: Date,
+) {
   if (a.haltbarkeitTage !== null && mhd === null) {
     throw new FachlicherFehler(`Für „${a.name}“ ist ein MHD erforderlich`);
   }
   if (mhd !== null && restTage(mhd, heute) < 0) {
-    throw new FachlicherFehler('Das MHD liegt in der Vergangenheit');
+    throw new FachlicherFehler(`Das MHD von „${a.name}“ liegt in der Vergangenheit`);
   }
-
-  return db.transaction(async (tx) => {
-    const [neueCharge] = await tx
-      .insert(charge)
-      .values({ artikelId: a.id, menge: e.menge, mhd, eingangsdatum: heute })
-      .returning();
-    await tx.insert(lagerbewegung).values({
-      artikelId: a.id,
-      chargeId: neueCharge!.id,
-      typ: 'EINGANG',
-      menge: e.menge,
-      einkaufspreisCent: a.einkaufspreisCent,
-      grund: e.grund ?? 'Wareneingang',
-      zeitpunkt: jetzt,
-    });
-    return neueCharge!;
+  const [neu] = await tx.insert(charge).values({ artikelId: a.id, menge, mhd, eingangsdatum: heute }).returning();
+  await tx.insert(lagerbewegung).values({
+    artikelId: a.id,
+    chargeId: neu!.id,
+    typ: 'EINGANG',
+    menge,
+    einkaufspreisCent: a.einkaufspreisCent,
+    grund,
+    zeitpunkt: jetzt,
   });
+  return neu!;
 }
 
 /** Verkauf nach FEFO: bucht die Menge von den Chargen mit dem frühesten MHD ab. */

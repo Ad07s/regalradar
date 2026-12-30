@@ -64,6 +64,8 @@ export const bestellposition = pgTable('bestellposition', {
     .notNull()
     .references(() => artikel.id),
   menge: integer('menge').notNull(),
+  /** null = noch nicht geliefert */
+  gelieferteMenge: integer('gelieferte_menge'),
 });
 
 export const rabattregel = pgTable('rabattregel', {
