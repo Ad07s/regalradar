@@ -2,25 +2,25 @@
 // und rechnet dann mit den reinen Funktionen aus src/domain.
 import { and, asc, desc, eq, gt, gte, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import type { Artikel, Charge } from '../db/schema.ts';
-import { abcAnalyse, type AbcKlasse } from '../domain/abc.ts';
+import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
+import { type AbcKlasse, abcAnalyse } from '../domain/abc.ts';
 import { isoDatum, plusTage } from '../domain/datum.ts';
 import {
   BETRACHTUNGSZEITRAUM_TAGE,
   berechneDisposition,
-  tagesverbrauch,
   type Disposition,
+  tagesverbrauch,
 } from '../domain/disposition.ts';
 import { fefoReihenfolge } from '../domain/fefo.ts';
 import {
   dringendsterStatus,
+  type MhdStatus,
   mhdStatus,
   preisNachRabatt,
+  type RegelEingabe,
   rabattVorschlag,
   restTage,
-  type MhdStatus,
-  type RegelEingabe,
 } from '../domain/mhd.ts';
 import { nichtGefunden } from './fehler.ts';
 

@@ -6,12 +6,12 @@
 // 5 Tage und Rabatte/Abschriften 3 Tage vor „heute“ auf. Dadurch gibt es beim Start
 // offene MHD-Fälle, Bestellvorschläge und noch nicht eingebuchte Lieferungen.
 import { sql } from 'drizzle-orm';
-import type { Db } from './client.ts';
-import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from './schema.ts';
 import { isoDatum, plusTage } from '../domain/datum.ts';
 import { berechneDisposition } from '../domain/disposition.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { rabattVorschlag, restTage, STANDARD_RABATTREGELN } from '../domain/mhd.ts';
+import type { Db } from './client.ts';
+import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from './schema.ts';
 
 type Katalogeintrag = [
   name: string,

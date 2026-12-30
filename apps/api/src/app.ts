@@ -54,7 +54,12 @@ const validiere = <Ziel extends 'json' | 'param' | 'query', S extends z.ZodType>
     }
   });
 
-const idParam = z.object({ id: z.coerce.number().int().positive() });
+/** Größter Wert einer PostgreSQL-INTEGER-Spalte. Ohne diese Grenze gäbe es einen Datenbankfehler (500). */
+const MAX_INTEGER = 2_147_483_647;
+const id = z.number().int().positive().max(MAX_INTEGER);
+const preisCent = z.number().int().nonnegative().max(10_000_000); // höchstens 100.000 €
+
+const idParam = z.object({ id: z.coerce.number().int().positive().max(MAX_INTEGER) });
 const isoDatumSchema = z.iso.date({ message: 'Datum im Format JJJJ-MM-TT erwartet' });
 const menge = z.number().int().positive().max(100_000);
 
@@ -62,8 +67,8 @@ const artikelSchema = z.object({
   ean: z.string().regex(/^\d{8,14}$/, 'EAN muss aus 8–14 Ziffern bestehen'),
   name: z.string().trim().min(2).max(120),
   kategorie: z.string().trim().min(2).max(60),
-  einkaufspreisCent: z.number().int().nonnegative(),
-  verkaufspreisCent: z.number().int().nonnegative(),
+  einkaufspreisCent: preisCent,
+  verkaufspreisCent: preisCent,
   sicherheitsbestand: z.number().int().nonnegative().max(10_000),
   lieferzeitTage: z.number().int().nonnegative().max(60),
   haltbarkeitTage: z.number().int().positive().max(3650).nullable(),
@@ -83,10 +88,10 @@ const artikelRoutes = new Hono<Env>()
 const lagerRoutes = new Hono<Env>()
   .post(
     '/wareneingang',
-    validiere('json', z.object({ artikelId: z.number().int().positive(), menge, mhd: isoDatumSchema.nullish() })),
+    validiere('json', z.object({ artikelId: id, menge, mhd: isoDatumSchema.nullish() })),
     async (c) => c.json(await bucheWareneingang(c.var.db, c.req.valid('json'), c.var.heute, c.var.jetzt), 201),
   )
-  .post('/verkauf', validiere('json', z.object({ artikelId: z.number().int().positive(), menge })), async (c) =>
+  .post('/verkauf', validiere('json', z.object({ artikelId: id, menge })), async (c) =>
     c.json({ entnahmen: await bucheVerkauf(c.var.db, c.req.valid('json'), c.var.heute, c.var.jetzt) }, 201),
   );
 
@@ -139,7 +144,7 @@ const bestellRoutes = new Hono<Env>()
       'json',
       z.object({
         positionen: z
-          .array(z.object({ artikelId: z.number().int().positive(), menge }))
+          .array(z.object({ artikelId: id, menge }))
           .min(1)
           .max(200),
       }),

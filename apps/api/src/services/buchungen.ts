@@ -2,10 +2,10 @@
 // Jede Bestandsänderung erzeugt zusätzlich eine Lagerbewegung (Buchungsjournal).
 import { and, eq, gt, gte, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
-import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import type { NeuerArtikel } from '../db/schema.ts';
+import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
-import { restTage, type RegelEingabe } from '../domain/mhd.ts';
+import { type RegelEingabe, restTage } from '../domain/mhd.ts';
 import { FachlicherFehler, nichtGefunden } from './fehler.ts';
 
 async function holeArtikel(db: Db, id: number) {

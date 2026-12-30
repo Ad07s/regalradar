@@ -1,10 +1,10 @@
 // Integrationstests: echte Hono-App gegen eine In-Memory-PGlite-Datenbank mit fester Uhr.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { erstelleApp } from '../src/app.ts';
-import { migriere, verbinde, type Datenbank } from '../src/db/client.ts';
+import { type Datenbank, migriere, verbinde } from '../src/db/client.ts';
+import { rabattregel } from '../src/db/schema.ts';
 import { seed } from '../src/db/seed.ts';
 import { STANDARD_RABATTREGELN } from '../src/domain/mhd.ts';
-import { rabattregel } from '../src/db/schema.ts';
 
 const JETZT = new Date('2026-03-10T10:00:00');
 let datenbank: Datenbank;
