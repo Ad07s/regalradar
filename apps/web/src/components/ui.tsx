@@ -237,3 +237,25 @@ export function Feld({
     </label>
   );
 }
+
+/** Fußzeile einer gekürzten Liste. Bleibt weg, wenn ohnehin alles zu sehen ist. */
+export function MehrAnzeigen({
+  gesamt,
+  kurz,
+  alle,
+  onWechsel,
+}: {
+  gesamt: number;
+  kurz: number;
+  alle: boolean;
+  onWechsel: (alle: boolean) => void;
+}) {
+  if (gesamt <= kurz) return null;
+  return (
+    <div className="border-t border-linie px-5 py-3">
+      <button type="button" className="textknopf" onClick={() => onWechsel(!alle)}>
+        {alle ? 'Weniger anzeigen' : `Alle ${gesamt} anzeigen`}
+      </button>
+    </div>
+  );
+}

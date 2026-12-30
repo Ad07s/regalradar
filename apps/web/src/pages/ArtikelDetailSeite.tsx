@@ -14,6 +14,7 @@ import {
   Feld,
   Laden,
   Leer,
+  MehrAnzeigen,
   RabattAufkleber,
   Seitenkopf,
   StatusMarke,
@@ -28,6 +29,8 @@ const BEWEGUNG = {
   KORREKTUR: { text: 'Korrektur', farbe: 'text-orange' },
 } as const;
 
+const KURZ = 10;
+
 /** Bewegungen stehen als positive Menge im Journal, nur Korrekturen haben ein Vorzeichen. */
 function mitVorzeichen(typ: keyof typeof BEWEGUNG, menge: number): string {
   const wert = typ === 'VERKAUF' || typ === 'ABSCHRIFT' ? -menge : menge;
@@ -39,6 +42,7 @@ export function ArtikelDetailSeite() {
   const { data, isPending, error } = useArtikelDetail(id);
   const [abschreiben, setAbschreiben] = useState<AbzuschreibendeCharge | null>(null);
   const [bearbeiten, setBearbeiten] = useState(false);
+  const [alleBewegungen, setAlleBewegungen] = useState(false);
   const aendern = useArtikelAendern(id);
   const fuehreAus = useAktion();
 
@@ -201,9 +205,9 @@ export function ArtikelDetailSeite() {
         {bewegungen.length === 0 ? (
           <Leer>Noch keine Buchungen.</Leer>
         ) : (
-          <div className="max-h-96 overflow-auto">
+          <div className="overflow-x-auto">
             <table className="tabelle">
-              <thead className="sticky top-0 bg-flaeche">
+              <thead>
                 <tr>
                   <th>Zeitpunkt</th>
                   <th>Art</th>
@@ -212,7 +216,7 @@ export function ArtikelDetailSeite() {
                 </tr>
               </thead>
               <tbody>
-                {bewegungen.map((b) => (
+                {bewegungen.slice(0, alleBewegungen ? undefined : KURZ).map((b) => (
                   <tr key={b.id}>
                     <td className="whitespace-nowrap text-grau tabular-nums">{zeitpunkt(b.zeitpunkt)}</td>
                     <td className={BEWEGUNG[b.typ].farbe}>{BEWEGUNG[b.typ].text}</td>
@@ -228,6 +232,7 @@ export function ArtikelDetailSeite() {
             </table>
           </div>
         )}
+        <MehrAnzeigen gesamt={bewegungen.length} kurz={KURZ} alle={alleBewegungen} onWechsel={setAlleBewegungen} />
       </Abschnitt>
 
       <AbschreibenDialog charge={abschreiben} onSchliessen={() => setAbschreiben(null)} />

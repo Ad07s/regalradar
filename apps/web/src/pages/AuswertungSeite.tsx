@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { Balkendiagramm } from '../components/Balkendiagramm.tsx';
-import { AbcMarke, Abschnitt, Fehlerhinweis, Laden, Leer, Seitenkopf, Umschalter } from '../components/ui.tsx';
+import {
+  AbcMarke,
+  Abschnitt,
+  Fehlerhinweis,
+  Laden,
+  Leer,
+  MehrAnzeigen,
+  Seitenkopf,
+  Umschalter,
+} from '../components/ui.tsx';
 import { anzahl, datum, datumLang, euro, euroGerundet, prozent, zahl } from '../lib/format.ts';
 import { useAuswertung } from '../lib/queries.ts';
 
@@ -141,13 +150,7 @@ export function AuswertungSeite() {
             </tbody>
           </table>
         </div>
-        {data.artikel.length > KURZ && (
-          <div className="border-t border-linie px-5 py-3">
-            <button type="button" className="textknopf" onClick={() => setAlleArtikel(!alleArtikel)}>
-              {alleArtikel ? 'Weniger anzeigen' : `Alle ${data.artikel.length} Artikel anzeigen`}
-            </button>
-          </div>
-        )}
+        <MehrAnzeigen gesamt={data.artikel.length} kurz={KURZ} alle={alleArtikel} onWechsel={setAlleArtikel} />
       </Abschnitt>
     </>
   );

@@ -3,7 +3,17 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { LieferungDialog } from '../components/LieferungDialog.tsx';
 import { useAktion } from '../components/Toast.tsx';
-import { AbcMarke, Abschnitt, Fehlerhinweis, Laden, Leer, Marke, Rueckfrage, Seitenkopf } from '../components/ui.tsx';
+import {
+  AbcMarke,
+  Abschnitt,
+  Fehlerhinweis,
+  Laden,
+  Leer,
+  Marke,
+  MehrAnzeigen,
+  Rueckfrage,
+  Seitenkopf,
+} from '../components/ui.tsx';
 import { anzahl, euro, zahl, zeitpunkt } from '../lib/format.ts';
 import {
   type Bestellung,
@@ -278,13 +288,7 @@ function Erledigte({ bestellungen }: { bestellungen: Bestellung[] }) {
           </tbody>
         </table>
       </div>
-      {bestellungen.length > KURZ && (
-        <div className="border-t border-linie px-5 py-3">
-          <button type="button" className="textknopf" onClick={() => setAlle(!alle)}>
-            {alle ? 'Weniger anzeigen' : `Alle ${bestellungen.length} anzeigen`}
-          </button>
-        </div>
-      )}
+      <MehrAnzeigen gesamt={bestellungen.length} kurz={KURZ} alle={alle} onWechsel={setAlle} />
     </Abschnitt>
   );
 }
