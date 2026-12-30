@@ -3,8 +3,8 @@ import { tageZwischen } from './datum.ts';
 
 export type MhdStatus = 'abgelaufen' | 'kritisch' | 'bald' | 'ok' | 'ohne';
 
-export const MHD_GRENZE_KRITISCH = 2;
-export const MHD_GRENZE_BALD = 5;
+const MHD_GRENZE_KRITISCH = 2;
+const MHD_GRENZE_BALD = 5;
 
 export interface RegelEingabe {
   maxRestTage: number;
@@ -31,7 +31,7 @@ export function mhdStatus(mhd: string | null, heute: string): MhdStatus {
 }
 
 /** Je kleiner der Rang, desto dringender. Praktisch zum Sortieren und um den „schlimmsten“ Status zu finden. */
-export const STATUS_RANG: Record<MhdStatus, number> = {
+const STATUS_RANG: Record<MhdStatus, number> = {
   abgelaufen: 0,
   kritisch: 1,
   bald: 2,

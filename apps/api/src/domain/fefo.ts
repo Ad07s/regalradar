@@ -8,7 +8,7 @@ export interface ChargeFuerEntnahme {
   eingangsdatum: string;
 }
 
-export interface Entnahme {
+interface Entnahme {
   chargeId: number;
   menge: number;
 }

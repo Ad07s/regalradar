@@ -2,8 +2,8 @@
 
 export type AbcKlasse = 'A' | 'B' | 'C';
 
-export const GRENZE_A = 0.8;
-export const GRENZE_B = 0.95;
+const GRENZE_A = 0.8;
+const GRENZE_B = 0.95;
 
 export interface UmsatzPosten {
   artikelId: number;

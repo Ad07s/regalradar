@@ -16,7 +16,7 @@ export function letzteTage(heute: string, tage: number): Zeitraum {
   return { von: plusTage(heute, 1 - tage), bis: heute };
 }
 
-export function tageListe({ von, bis }: Zeitraum): string[] {
+function tageListe({ von, bis }: Zeitraum): string[] {
   const tage = [von];
   while (tage.at(-1)! < bis) tage.push(plusTage(tage.at(-1)!, 1));
   return tage;
@@ -33,7 +33,7 @@ const istAbschrift = sql`${b.typ} = 'ABSCHRIFT'`;
 const wareneinsatz = sql`${b.menge} * ${b.einkaufspreisCent}`;
 
 /** Spalten, die in allen Auswertungen gleich berechnet werden (docs/fachlogik.md §8). */
-export const summen = {
+const summen = {
   verkauft: summe(sql`${b.menge}`, istVerkauf),
   umsatzCent: summe(sql`${b.menge} * ${b.erloesCent}`, istVerkauf),
   wareneinsatzCent: summe(wareneinsatz, istVerkauf),

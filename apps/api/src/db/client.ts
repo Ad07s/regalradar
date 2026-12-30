@@ -53,8 +53,8 @@ export async function migriere(datenbank: Datenbank): Promise<string[]> {
   await datenbank.exec(
     'CREATE TABLE IF NOT EXISTS _migration (name TEXT PRIMARY KEY, ausgefuehrt_am TIMESTAMPTZ NOT NULL DEFAULT now())',
   );
-  const erledigt = await datenbank.db.execute(sql`SELECT name FROM _migration`);
-  const namen = new Set(zeilen<{ name: string }>(erledigt).map((z) => z.name));
+  const erledigt = await datenbank.db.select({ name: sql<string>`name` }).from(sql`_migration`);
+  const namen = new Set(erledigt.map((z) => z.name));
 
   const dateien = (await readdir(ordner)).filter((d) => d.endsWith('.sql')).sort();
   const neu: string[] = [];
@@ -65,10 +65,4 @@ export async function migriere(datenbank: Datenbank): Promise<string[]> {
     neu.push(datei);
   }
   return neu;
-}
-
-/** node-postgres und PGlite liefern Ergebnisse leicht unterschiedlich – hier vereinheitlicht. */
-export function zeilen<T>(ergebnis: unknown): T[] {
-  if (Array.isArray(ergebnis)) return ergebnis as T[];
-  return ((ergebnis as { rows?: T[] }).rows ?? []) as T[];
 }
