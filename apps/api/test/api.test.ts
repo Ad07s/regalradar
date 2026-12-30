@@ -1,23 +1,12 @@
 // Integrationstests: echte Hono-App gegen eine In-Memory-PGlite-Datenbank mit fester Uhr.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { erstelleApp } from '../src/app.ts';
-import { type Datenbank, migriere, verbinde } from '../src/db/client.ts';
-import { rabattregel } from '../src/db/schema.ts';
+import { migriere, verbinde } from '../src/db/client.ts';
 import { seed } from '../src/db/seed.ts';
-import { STANDARD_RABATTREGELN } from '../src/domain/mhd.ts';
+import { JETZT, testApp } from './hilfen.ts';
 
-const JETZT = new Date('2026-03-10T10:00:00');
-let datenbank: Datenbank;
-let app: ReturnType<typeof erstelleApp>;
-
-async function anfrage(methode: string, pfad: string, body?: unknown) {
-  const antwort = await app.request(pfad, {
-    method: methode,
-    headers: { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  return { status: antwort.status, daten: (await antwort.json()) as any };
-}
+let t: Awaited<ReturnType<typeof testApp>>;
+const anfrage = (methode: string, pfad: string, body?: unknown) => t.anfrage(methode, pfad, body);
 
 const joghurt = {
   ean: '4000000000017',
@@ -31,15 +20,9 @@ const joghurt = {
 };
 
 beforeAll(async () => {
-  datenbank = await verbinde('memory');
-  await migriere(datenbank);
-  await datenbank.db.insert(rabattregel).values(STANDARD_RABATTREGELN);
-  app = erstelleApp({ db: datenbank.db, jetzt: () => JETZT });
+  t = await testApp();
 });
-
-afterAll(async () => {
-  await datenbank.schliessen();
-});
+afterAll(() => t.schliessen());
 
 describe('Artikel und Wareneingang', () => {
   let artikelId: number;
