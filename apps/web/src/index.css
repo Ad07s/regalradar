@@ -1,90 +1,186 @@
-@import "@fontsource/barlow/400.css";
-@import "@fontsource/barlow/500.css";
-@import "@fontsource/barlow/600.css";
-@import "@fontsource/barlow-condensed/600.css";
-@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource-variable/archivo/wdth.css";
 @import "tailwindcss";
 
-/* Gestaltung: Regaletikett-Optik. Gelb ist ausschließlich für Rabatte/MHD reserviert. */
+/*
+ * Gestaltung: Regaletikett. Aubergine als Hausfarbe, Etikettgelb ausschließlich für reduzierte Ware.
+ * Eine Schriftfamilie in zwei Breiten: normal für Text, schmal und fett für Überschriften und Preise –
+ * so wie auf echten Preisschildern.
+ */
+@custom-variant dark (&:where([data-thema="dunkel"], [data-thema="dunkel"] *));
+
 @theme {
-  --font-sans: "Barlow", system-ui, sans-serif;
-  --font-schild: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
 
-  --color-papier: #f6f7f5;
+  --color-grund: #eef0f3;
   --color-flaeche: #ffffff;
-  --color-tinte: #1b2430;
-  --color-grau: #5d6878;
-  --color-linie: #dde1e6;
-  --color-regal: #2350a8;
-  --color-regal-hell: #e7edf8;
-  --color-etikett: #ffd23f;
+  --color-vertieft: #f5f4f7;
+  --color-tinte: #24132d;
+  --color-grau: #655b6d;
+  --color-linie: #dcd9e1;
 
-  --color-ampel-rot: #c8223a;
-  --color-ampel-gelb: #b7790a;
-  --color-ampel-gruen: #2b7a4b;
-  --color-ampel-grau: #7b8593;
+  --color-leiste: #2a1533;
+  --color-primaer: #5a2a6b;
+  --color-primaer-hover: #472055;
+  --color-akzent: #6b2f80;
+  --color-akzent-hell: #f1e8f5;
+
+  --color-etikett: #ffd60a;
+  --color-etikett-hover: #f5c800;
+  --color-etikett-tinte: #24132d;
+
+  --color-rot: #c01c39;
+  --color-rot-hell: #fbe9ec;
+  --color-orange: #8f5600;
+  --color-orange-hell: #fdf0d9;
+  --color-gruen: #22693a;
+  --color-gruen-hell: #e4f2e8;
+
+  /* Diagramme (auf Farbenfehlsichtigkeit und Kontrast geprüft) */
+  --color-reihe-1: #7a3e93;
+  --color-reihe-2: #2f9e8f;
+
+  --shadow-schild: 0 1px 0 rgb(36 19 45 / 0.12), 0 2px 5px rgb(36 19 45 / 0.1);
+}
+
+[data-thema="dunkel"] {
+  color-scheme: dark;
+  --color-grund: #17101c;
+  --color-flaeche: #221829;
+  --color-vertieft: #2b2033;
+  --color-tinte: #f3eef6;
+  --color-grau: #b3a7bb;
+  --color-linie: #3d2f47;
+
+  --color-leiste: #100a14;
+  --color-primaer: #8a4ba3;
+  --color-primaer-hover: #9b5bb4;
+  --color-akzent: #d3a4e6;
+  --color-akzent-hell: #38253f;
+
+  --color-rot: #ff8597;
+  --color-rot-hell: #44202b;
+  --color-orange: #f0b254;
+  --color-orange-hell: #3f2e1b;
+  --color-gruen: #7fcf97;
+  --color-gruen-hell: #1f3627;
+
+  --color-reihe-1: #a65fc0;
+  --color-reihe-2: #2a9d8c;
+
+  --shadow-schild: 0 1px 0 rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     color: var(--color-tinte);
-    background: var(--color-papier);
-    font-feature-settings: "tnum" 1;
+    background: var(--color-grund);
   }
   h1,
   h2,
   h3 {
-    font-family: var(--font-schild);
-    letter-spacing: 0.005em;
+    @apply schmal;
+    text-wrap: balance;
   }
   :focus-visible {
-    outline: 3px solid var(--color-regal);
+    outline: 3px solid var(--color-akzent);
     outline-offset: 2px;
   }
-  @media (prefers-reduced-motion: reduce) {
-    * {
-      transition: none !important;
-      animation: none !important;
-    }
+  button:not(:disabled) {
+    cursor: pointer;
   }
+  dialog::backdrop {
+    background: rgb(23 10 30 / 0.55);
+  }
+}
+
+/* Schmale, fette Schrift der Preisschilder */
+@utility schmal {
+  font-stretch: 75%;
+  font-weight: 750;
+}
+@utility schmal-extra {
+  font-stretch: 62%;
+  font-weight: 850;
 }
 
 /* Basis aller Knöpfe – als Utility, damit die Varianten sie per @apply nutzen können */
 @utility knopf {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @layer components {
   .knopf-primaer {
-    @apply knopf bg-regal text-white hover:bg-[#1b3f86];
+    @apply knopf bg-primaer text-white hover:bg-primaer-hover;
   }
   .knopf-sekundaer {
-    @apply knopf border border-linie bg-flaeche text-tinte hover:border-grau;
+    @apply knopf border border-linie bg-flaeche text-tinte hover:border-grau hover:bg-vertieft;
   }
   .knopf-gefahr {
-    @apply knopf border border-ampel-rot/40 bg-flaeche text-ampel-rot hover:bg-ampel-rot hover:text-white;
+    @apply knopf border border-rot/40 bg-flaeche text-rot hover:bg-rot-hell;
+  }
+  .knopf-etikett {
+    @apply knopf bg-etikett text-etikett-tinte hover:bg-etikett-hover;
+  }
+  .textknopf {
+    @apply inline-flex items-center gap-1.5 rounded-sm text-sm font-semibold text-akzent hover:underline;
   }
   .eingabe {
-    @apply w-full rounded-md border border-linie bg-flaeche px-3 py-2 text-sm outline-none focus:border-regal focus:ring-2 focus:ring-regal/20;
+    @apply min-h-10 w-full rounded-md border border-linie bg-flaeche px-3 text-sm text-tinte placeholder:text-grau;
+  }
+  .eingabe:focus {
+    outline: 2px solid var(--color-akzent);
+    outline-offset: -1px;
   }
   .feldname {
-    @apply mb-1 block text-sm font-medium text-grau;
+    @apply mb-1 block text-sm font-medium;
   }
   .tabelle {
     @apply w-full border-collapse text-sm;
   }
   .tabelle th {
-    @apply border-b border-linie px-3 py-2 text-left font-medium text-grau whitespace-nowrap;
+    @apply border-b border-linie px-3 py-2.5 text-left font-medium whitespace-nowrap text-grau;
   }
   .tabelle td {
-    @apply border-b border-linie/70 px-3 py-2.5 align-middle;
+    @apply border-b border-linie px-3 py-2.5 align-middle;
   }
-  .tabelle tbody tr:hover {
-    @apply bg-regal-hell/40;
+  .tabelle tbody tr:last-child td {
+    @apply border-b-0;
   }
-  .zahl,
-  .tabelle th.zahl {
+  .tabelle th:first-child,
+  .tabelle td:first-child {
+    @apply pl-5;
+  }
+  .tabelle th:last-child,
+  .tabelle td:last-child {
+    @apply pr-5;
+  }
+  .tabelle .zahl {
     @apply text-right tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: aufklappen 140ms ease-out;
+  }
+  @keyframes aufklappen {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+
+/* Etikettendruck: nur die Etiketten, ohne Bedienoberfläche */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+  html {
+    background: white;
+  }
+  .nicht-drucken {
+    display: none;
   }
 }
