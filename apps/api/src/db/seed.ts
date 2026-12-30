@@ -9,7 +9,7 @@ import { sql } from 'drizzle-orm';
 import { isoDatum, plusTage, tagesbeginn, wochentag } from '../domain/datum.ts';
 import { berechneDisposition } from '../domain/disposition.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
-import { rabattVorschlag, restTage, STANDARD_RABATTREGELN } from '../domain/mhd.ts';
+import { preisNachRabatt, rabattVorschlag, restTage, STANDARD_RABATTREGELN } from '../domain/mhd.ts';
 import type { Db } from './client.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from './schema.ts';
 
@@ -141,7 +141,7 @@ export async function seed(db: Db, jetzt: Date) {
   const rate = new Map(KATALOG.map((k, i) => [i + 1, k[4]]));
 
   const chargen: SimCharge[] = [];
-  const bewegungen: (typeof lagerbewegung.$inferInsert)[] = [];
+  const bewegungen: Omit<typeof lagerbewegung.$inferInsert, 'einkaufspreisCent' | 'erloesCent'>[] = [];
   const bestellungen: { id: number; status: 'OFFEN' | 'GELIEFERT'; erstelltAm: Date; geliefertAm: Date | null }[] = [];
   const positionen: { bestellungId: number; artikelId: number; menge: number; ankunft: string }[] = [];
 
@@ -290,7 +290,12 @@ export async function seed(db: Db, jetzt: Date) {
   await db.transaction(async (tx) => {
     await tx.insert(artikel).values(artikelZeilen);
     for (const teil of stuecke(chargen, 500)) await tx.insert(charge).values(teil);
-    for (const teil of stuecke(bewegungen, 500)) await tx.insert(lagerbewegung).values(teil);
+    const mitPreisen = bewegungen.map((b) => {
+      const a = artikelZeilen[b.artikelId - 1]!;
+      const erloesCent = b.typ === 'VERKAUF' ? preisNachRabatt(a.verkaufspreisCent, b.rabattProzent ?? 0) : null;
+      return { ...b, einkaufspreisCent: a.einkaufspreisCent, erloesCent };
+    });
+    for (const teil of stuecke(mitPreisen, 500)) await tx.insert(lagerbewegung).values(teil);
     if (bestellungen.length > 0) await tx.insert(bestellung).values(bestellungen);
     if (positionen.length > 0) {
       await tx.insert(bestellposition).values(positionen.map(({ ankunft: _, ...p }) => p));

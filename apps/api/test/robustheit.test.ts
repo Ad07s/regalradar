@@ -1,6 +1,7 @@
 // Regressionstests für Fehler, die beim Audit gefunden wurden.
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { charge } from '../src/db/schema.ts';
+import { artikel, charge } from '../src/db/schema.ts';
 import { testApp } from './hilfen.ts';
 
 let t: Awaited<ReturnType<typeof testApp>>;
@@ -47,5 +48,14 @@ describe('Fachliche Sonderfälle', () => {
       await t.anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId, menge: 1 }] });
     const { daten } = await t.anfrage('GET', '/api/bestellungen');
     expect(daten).toHaveLength(55);
+  });
+
+  it('rechnet alte Umsätze mit dem damaligen Preis, auch wenn sich der Artikelpreis ändert', async () => {
+    const artikelId = await t.neuerArtikel({ verkaufspreisCent: 100 });
+    await t.anfrage('POST', '/api/lager/wareneingang', { artikelId, menge: 5, mhd: '2026-03-20' });
+    await t.anfrage('POST', '/api/lager/verkauf', { artikelId, menge: 2 });
+    await t.db.update(artikel).set({ verkaufspreisCent: 999 }).where(eq(artikel.id, artikelId));
+    const { daten } = await t.anfrage('GET', `/api/artikel/${artikelId}`);
+    expect(daten.artikel.umsatz30Cent).toBe(200);
   });
 });

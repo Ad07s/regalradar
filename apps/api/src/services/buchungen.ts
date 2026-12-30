@@ -5,7 +5,7 @@ import type { Db } from '../db/client.ts';
 import type { Charge, NeuerArtikel } from '../db/schema.ts';
 import { artikel, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
-import { type RegelEingabe, restTage } from '../domain/mhd.ts';
+import { preisNachRabatt, type RegelEingabe, restTage } from '../domain/mhd.ts';
 import { FachlicherFehler, istDoppelt, nichtGefunden } from './fehler.ts';
 
 async function holeArtikel(db: Db, id: number) {
@@ -51,6 +51,7 @@ export async function bucheWareneingang(db: Db, e: WareneingangEingabe, heute: s
       chargeId: neueCharge!.id,
       typ: 'EINGANG',
       menge: e.menge,
+      einkaufspreisCent: a.einkaufspreisCent,
       grund: e.grund ?? 'Wareneingang',
       zeitpunkt: jetzt,
     });
@@ -88,6 +89,8 @@ export async function bucheVerkauf(db: Db, e: { artikelId: number; menge: number
         typ: 'VERKAUF',
         menge,
         rabattProzent,
+        einkaufspreisCent: a.einkaufspreisCent,
+        erloesCent: preisNachRabatt(a.verkaufspreisCent, rabattProzent),
         zeitpunkt: jetzt,
       });
       ergebnis.push({ chargeId, menge, rabattProzent });
@@ -135,13 +138,20 @@ export async function schreibeAbgelaufeneAb(db: Db, heute: string, jetzt: Date) 
 
 /** Verringert eine (gesperrte) Charge und schreibt die Abschrift ins Journal. */
 async function bucheAbschrift(tx: Db, c: Charge, menge: number, grund: string, jetzt: Date) {
+  const { einkaufspreisCent } = await holeArtikel(tx, c.artikelId);
   await tx
     .update(charge)
     .set({ menge: c.menge - menge })
     .where(eq(charge.id, c.id));
-  await tx
-    .insert(lagerbewegung)
-    .values({ artikelId: c.artikelId, chargeId: c.id, typ: 'ABSCHRIFT', menge, grund, zeitpunkt: jetzt });
+  await tx.insert(lagerbewegung).values({
+    artikelId: c.artikelId,
+    chargeId: c.id,
+    typ: 'ABSCHRIFT',
+    menge,
+    einkaufspreisCent,
+    grund,
+    zeitpunkt: jetzt,
+  });
 }
 
 export async function ersetzeRabattregeln(db: Db, regeln: RegelEingabe[]) {

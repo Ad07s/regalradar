@@ -106,6 +106,7 @@ export async function liefereBestellung(db: Db, id: number, heute: string, jetzt
         artikelId: bestellposition.artikelId,
         menge: bestellposition.menge,
         haltbarkeitTage: artikel.haltbarkeitTage,
+        einkaufspreisCent: artikel.einkaufspreisCent,
       })
       .from(bestellposition)
       .innerJoin(artikel, eq(artikel.id, bestellposition.artikelId))
@@ -126,6 +127,7 @@ export async function liefereBestellung(db: Db, id: number, heute: string, jetzt
         chargeId: c!.id,
         typ: 'EINGANG',
         menge: p.menge,
+        einkaufspreisCent: p.einkaufspreisCent,
         grund: `Lieferung zu Bestellung #${id}`,
         zeitpunkt: jetzt,
       });

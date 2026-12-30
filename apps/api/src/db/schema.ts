@@ -36,6 +36,10 @@ export const lagerbewegung = pgTable('lagerbewegung', {
   typ: text('typ', { enum: bewegungstypen }).notNull(),
   menge: integer('menge').notNull(),
   rabattProzent: integer('rabatt_prozent').notNull().default(0),
+  /** Einkaufspreis zum Buchungszeitpunkt */
+  einkaufspreisCent: integer('einkaufspreis_cent').notNull(),
+  /** kassierter Stückpreis nach Rabatt, nur bei Verkäufen */
+  erloesCent: integer('erloes_cent'),
   grund: text('grund'),
   zeitpunkt: timestamp('zeitpunkt', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });

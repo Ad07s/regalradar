@@ -1,11 +1,11 @@
 // Lesende Auswertungen über den Bestand. Lädt die Rohdaten mit wenigen Abfragen
 // und rechnet dann mit den reinen Funktionen aus src/domain.
-import { and, asc, desc, eq, gt, gte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, lte, sql } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { type AbcKlasse, abcAnalyse } from '../domain/abc.ts';
-import { isoDatum, plusTage, tagesbeginn } from '../domain/datum.ts';
+import { plusTage } from '../domain/datum.ts';
 import {
   BETRACHTUNGSZEITRAUM_TAGE,
   berechneDisposition,
@@ -23,6 +23,7 @@ import {
   restTage,
 } from '../domain/mhd.ts';
 import { nichtGefunden } from './fehler.ts';
+import { KEINE_BEWEGUNG, letzteTage, type Summen, summenJeArtikel, summenJeTag } from './umsatz.ts';
 
 export interface ArtikelUebersicht {
   id: number;
@@ -54,11 +55,6 @@ export async function ladeRegeln(db: Db): Promise<RegelEingabe[]> {
     .orderBy(asc(rabattregel.maxRestTage));
 }
 
-/** Beginn eines Zeitraums von `tage` Kalendertagen, der heute endet (heute zählt mit). */
-export function zeitraumBeginn(heute: string, tage = BETRACHTUNGSZEITRAUM_TAGE): Date {
-  return tagesbeginn(plusTage(heute, 1 - tage));
-}
-
 async function ladeOffeneMengen(db: Db): Promise<Map<number, number>> {
   const zeilen = await db
     .select({ artikelId: bestellposition.artikelId, menge: sql<number>`sum(${bestellposition.menge})::int` })
@@ -72,7 +68,7 @@ async function ladeOffeneMengen(db: Db): Promise<Map<number, number>> {
 function berechneUebersicht(
   a: Artikel,
   chargen: Charge[],
-  verkaeufe: { menge: number; rabattProzent: number }[],
+  verkauf: Summen,
   offeneMenge: number,
   heute: string,
   abc: AbcKlasse,
@@ -81,12 +77,7 @@ function berechneUebersicht(
   const davonAbgelaufen = chargen
     .filter((c) => c.mhd !== null && restTage(c.mhd, heute) < 0)
     .reduce((s, c) => s + c.menge, 0);
-  const verkauft30 = verkaeufe.reduce((s, v) => s + v.menge, 0);
-  const umsatz30Cent = verkaeufe.reduce(
-    (s, v) => s + v.menge * preisNachRabatt(a.verkaufspreisCent, v.rabattProzent),
-    0,
-  );
-  const tv = tagesverbrauch(verkauft30);
+  const tv = tagesverbrauch(verkauf.verkauft);
   const mhds = chargen
     .map((c) => c.mhd)
     .filter((m): m is string => m !== null)
@@ -105,8 +96,8 @@ function berechneUebersicht(
     bestand,
     davonAbgelaufen,
     bestandswertCent: bestand * a.einkaufspreisCent,
-    verkauft30,
-    umsatz30Cent,
+    verkauft30: verkauf.verkauft,
+    umsatz30Cent: verkauf.umsatzCent,
     tagesverbrauch: Math.round(tv * 100) / 100,
     abc,
     naechstesMhd: mhds[0] ?? null,
@@ -127,36 +118,18 @@ export async function ladeUebersicht(db: Db, heute: string): Promise<ArtikelUebe
   const [alleArtikel, alleChargen, verkaeufe, offen] = await Promise.all([
     db.select().from(artikel).orderBy(asc(artikel.name)),
     db.select().from(charge).where(gt(charge.menge, 0)),
-    db
-      .select({
-        artikelId: lagerbewegung.artikelId,
-        menge: lagerbewegung.menge,
-        rabattProzent: lagerbewegung.rabattProzent,
-      })
-      .from(lagerbewegung)
-      .where(and(eq(lagerbewegung.typ, 'VERKAUF'), gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute)))),
+    summenJeArtikel(db, letzteTage(heute, BETRACHTUNGSZEITRAUM_TAGE)),
     ladeOffeneMengen(db),
   ]);
-
   const chargenJeArtikel = gruppiere(alleChargen, (c) => c.artikelId);
-  const verkaeufeJeArtikel = gruppiere(verkaeufe, (v) => v.artikelId);
-
-  const preis = new Map(alleArtikel.map((a) => [a.id, a.verkaufspreisCent]));
-  const klassen = abcAnalyse(
-    alleArtikel.map((a) => ({
-      artikelId: a.id,
-      umsatzCent: (verkaeufeJeArtikel.get(a.id) ?? []).reduce(
-        (s, v) => s + v.menge * preisNachRabatt(preis.get(a.id) ?? 0, v.rabattProzent),
-        0,
-      ),
-    })),
-  );
+  const verkauf = (id: number) => verkaeufe.get(id) ?? KEINE_BEWEGUNG;
+  const klassen = abcAnalyse(alleArtikel.map((a) => ({ artikelId: a.id, umsatzCent: verkauf(a.id).umsatzCent })));
 
   return alleArtikel.map((a) =>
     berechneUebersicht(
       a,
       chargenJeArtikel.get(a.id) ?? [],
-      verkaeufeJeArtikel.get(a.id) ?? [],
+      verkauf(a.id),
       offen.get(a.id) ?? 0,
       heute,
       klassen.get(a.id) ?? 'C',
@@ -168,7 +141,7 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
   const uebersicht = (await ladeUebersicht(db, heute)).find((u) => u.id === id);
   if (!uebersicht) throw nichtGefunden('Artikel');
 
-  const [chargen, bewegungen, verkaeufe, regeln] = await Promise.all([
+  const [chargen, bewegungen, verlauf, regeln] = await Promise.all([
     db
       .select()
       .from(charge)
@@ -179,24 +152,9 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
       .where(eq(lagerbewegung.artikelId, id))
       .orderBy(desc(lagerbewegung.zeitpunkt), desc(lagerbewegung.id))
       .limit(50),
-    db
-      .select({ menge: lagerbewegung.menge, zeitpunkt: lagerbewegung.zeitpunkt })
-      .from(lagerbewegung)
-      .where(
-        and(
-          eq(lagerbewegung.artikelId, id),
-          eq(lagerbewegung.typ, 'VERKAUF'),
-          gte(lagerbewegung.zeitpunkt, zeitraumBeginn(heute)),
-        ),
-      ),
+    summenJeTag(db, letzteTage(heute, BETRACHTUNGSZEITRAUM_TAGE), id),
     ladeRegeln(db),
   ]);
-
-  const proTag = new Map<string, number>();
-  for (const v of verkaeufe) {
-    const tag = isoDatum(v.zeitpunkt);
-    proTag.set(tag, (proTag.get(tag) ?? 0) + v.menge);
-  }
 
   return {
     artikel: uebersicht,
@@ -207,7 +165,7 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
       rabattVorschlag: rabattVorschlag(c.mhd, heute, regeln),
     })),
     bewegungen: bewegungen.map((b) => ({ ...b, zeitpunkt: b.zeitpunkt.toISOString() })),
-    verlauf: tageListe(heute, BETRACHTUNGSZEITRAUM_TAGE).map((datum) => ({ datum, verkauft: proTag.get(datum) ?? 0 })),
+    verlauf: verlauf.map(({ datum, verkauft }) => ({ datum, verkauft })),
   };
 }
 
@@ -234,9 +192,7 @@ export async function ladeMhdListe(db: Db, heute: string, maxTage: number): Prom
       .select({ c: charge, a: artikel })
       .from(charge)
       .innerJoin(artikel, eq(artikel.id, charge.artikelId))
-      .where(
-        and(gt(charge.menge, 0), sql`${charge.mhd} IS NOT NULL`, sql`${charge.mhd} <= ${plusTage(heute, maxTage)}`),
-      ),
+      .where(and(gt(charge.menge, 0), lte(charge.mhd, plusTage(heute, maxTage)))),
     ladeRegeln(db),
   ]);
 
@@ -262,11 +218,7 @@ export async function ladeMhdListe(db: Db, heute: string, maxTage: number): Prom
     .sort((x, y) => x.restTage - y.restTage || x.artikelName.localeCompare(y.artikelName, 'de'));
 }
 
-export function tageListe(heute: string, anzahl: number): string[] {
-  return Array.from({ length: anzahl }, (_, i) => plusTage(heute, i - anzahl + 1));
-}
-
-export function gruppiere<T, K>(liste: T[], schluessel: (t: T) => K): Map<K, T[]> {
+function gruppiere<T, K>(liste: T[], schluessel: (t: T) => K): Map<K, T[]> {
   const map = new Map<K, T[]>();
   for (const el of liste) {
     const k = schluessel(el);
