@@ -2,7 +2,6 @@
 import { eq } from 'drizzle-orm';
 import type { Db } from '../db/client.ts';
 import { bestellung } from '../db/schema.ts';
-import type { AbcKlasse } from '../domain/abc.ts';
 import { BETRACHTUNGSZEITRAUM_TAGE } from '../domain/disposition.ts';
 import type { MhdStatus } from '../domain/mhd.ts';
 import { erstelleMhdListe, erstelleUebersicht, ladeLager, ladeRegeln } from './bestand.ts';
@@ -23,16 +22,6 @@ export async function ladeDashboard(db: Db, heute: string) {
 
   const uebersicht = lager.map((posten) => erstelleUebersicht(posten, heute));
   const mhdListe = erstelleMhdListe(lager, regeln, heute, VORSCHAU_TAGE);
-
-  const abc: Record<AbcKlasse, { anzahl: number; umsatzCent: number }> = {
-    A: { anzahl: 0, umsatzCent: 0 },
-    B: { anzahl: 0, umsatzCent: 0 },
-    C: { anzahl: 0, umsatzCent: 0 },
-  };
-  for (const u of uebersicht) {
-    abc[u.abc].anzahl += 1;
-    abc[u.abc].umsatzCent += u.umsatz30Cent;
-  }
 
   const mitStatus = (status: MhdStatus) => mhdListe.filter((m) => m.status === status).length;
   const { umsatzCent, wareneinsatzCent, abschriftCent, gerettetCent } = gesamt;
@@ -62,7 +51,6 @@ export async function ladeDashboard(db: Db, heute: string) {
       abschriftCent,
       gerettetCent,
     })),
-    abc,
     schiene: mhdListe,
   };
 }

@@ -324,19 +324,17 @@ describe('Auswertung', () => {
 });
 
 describe('Testdaten', () => {
-  it('ergeben im Dashboard und in der ABC-Analyse denselben Umsatz – an jedem Wochentag', async () => {
+  it('ergeben im Dashboard und in der Artikelliste denselben Umsatz – an jedem Wochentag', async () => {
     for (const tag of ['2026-03-10', '2026-03-12', '2026-12-30']) {
       const jetzt = new Date(`${tag}T10:00:00+01:00`);
       const d = await verbinde('memory');
       await migriere(d);
       await seed(d.db, jetzt);
-      const antwort = await erstelleApp({ db: d.db, jetzt: () => jetzt }).request('/api/dashboard');
-      const { kennzahlen, abc } = (await antwort.json()) as {
-        kennzahlen: { umsatzCent: number };
-        abc: Record<string, { umsatzCent: number }>;
-      };
-      const summe = Object.values(abc).reduce((s, k) => s + k.umsatzCent, 0);
-      expect(summe, tag).toBe(kennzahlen.umsatzCent);
+      const app = erstelleApp({ db: d.db, jetzt: () => jetzt });
+      const dashboard = (await (await app.request('/api/dashboard')).json()) as { kennzahlen: { umsatzCent: number } };
+      const artikel = (await (await app.request('/api/artikel')).json()) as { umsatz30Cent: number }[];
+      const summe = artikel.reduce((s, a) => s + a.umsatz30Cent, 0);
+      expect(summe, tag).toBe(dashboard.kennzahlen.umsatzCent);
       await d.schliessen();
     }
   });
