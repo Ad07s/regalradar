@@ -143,12 +143,16 @@ export async function ladeArtikelDetail(db: Db, id: number, heute: string) {
   };
 }
 
-/** Alle Chargen, deren MHD in höchstens `maxTage` Tagen erreicht ist, dringendste zuerst. */
+/**
+ * Alle Chargen, deren MHD in höchstens `maxTage` Tagen erreicht ist, dringendste zuerst.
+ * Dazu alles, was schon reduziert ist oder reduziert werden sollte, auch wenn eine Rabattregel früher greift.
+ */
 export function erstelleMhdListe(lager: Lagerposten[], regeln: RegelEingabe[], heute: string, maxTage: number) {
   return lager
     .flatMap((posten) =>
       bewerteChargen(posten, regeln, heute).flatMap(({ id, mhd, restTage, menge, rabattProzent, ...c }) => {
-        if (mhd === null || restTage === null || restTage > maxTage) return [];
+        if (mhd === null || restTage === null) return [];
+        if (restTage > maxTage && rabattProzent === 0 && c.rabattVorschlag === 0) return [];
         const { artikel: a } = posten;
         return {
           chargeId: id,
