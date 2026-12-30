@@ -1,16 +1,15 @@
-// EAN-13 (GTIN): Prüfziffer berechnen und prüfen.
+// Prüfziffer von EAN/GTIN-Nummern (8, 12, 13 oder 14 Stellen).
 
-/** Prüfziffer zu den ersten 12 Stellen: abwechselnd mit 1 und 3 gewichten, zur nächsten Zehn ergänzen. */
-function pruefziffer(zwoelfStellen: string): number {
-  const summe = [...zwoelfStellen].reduce((s, ziffer, i) => s + Number(ziffer) * (i % 2 === 0 ? 1 : 3), 0);
-  return (10 - (summe % 10)) % 10;
+/** Gewichtete Quersumme: von rechts abwechselnd mit 1 und 3, die Prüfziffer selbst zählt einfach. */
+function quersumme(ean: string): number {
+  return [...ean.padStart(14, '0')].reduce((s, ziffer, i) => s + Number(ziffer) * (i % 2 === 0 ? 3 : 1), 0);
 }
 
-export function eanMitPruefziffer(zwoelfStellen: string): string {
-  return zwoelfStellen + pruefziffer(zwoelfStellen);
+export function eanMitPruefziffer(ohnePruefziffer: string): string {
+  return ohnePruefziffer + ((10 - (quersumme(`${ohnePruefziffer}0`) % 10)) % 10);
 }
 
-/** Erkennt Tippfehler: 13 Ziffern, letzte Stelle passt zu den ersten zwölf. */
-export function istGueltigeEan13(ean: string): boolean {
-  return /^\d{13}$/.test(ean) && Number(ean[12]) === pruefziffer(ean.slice(0, 12));
+/** Erkennt Tippfehler: Eine einzelne falsche Ziffer verändert die Quersumme immer. */
+export function istGueltigeEan(ean: string): boolean {
+  return /^(\d{8}|\d{12,14})$/.test(ean) && quersumme(ean) % 10 === 0;
 }

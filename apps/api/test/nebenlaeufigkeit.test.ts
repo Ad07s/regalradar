@@ -46,7 +46,7 @@ describe.skipIf(!url)('Gleichzeitige Buchungen', () => {
 
   it('legen eine EAN nur einmal an und melden den Rest als Konflikt', async () => {
     const daten = {
-      ean: '9999999999999',
+      ean: '4006381333931',
       name: 'Doppelt',
       kategorie: 'Test',
       einkaufspreisCent: 1,

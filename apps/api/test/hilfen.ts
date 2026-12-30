@@ -3,6 +3,7 @@ import { erstelleApp } from '../src/app.ts';
 import { migriere, verbinde } from '../src/db/client.ts';
 import { rabattregel } from '../src/db/schema.ts';
 import { leereDatenbank } from '../src/db/seed.ts';
+import { eanMitPruefziffer } from '../src/domain/ean.ts';
 import { STANDARD_RABATTREGELN } from '../src/domain/mhd.ts';
 
 export const JETZT = new Date('2026-03-10T10:00:00+01:00');
@@ -29,11 +30,11 @@ export async function testApp(ziel = 'memory') {
   const anfrage = (methode: string, pfad: string, body?: unknown) =>
     roh(methode, pfad, body === undefined ? undefined : JSON.stringify(body));
 
-  let laufendeEan = 4_000_000_000_000;
+  let laufendeEan = 400_000_000_000;
   /** Legt einen Artikel an und liefert seine ID. */
   async function neuerArtikel(daten: Record<string, unknown> = {}): Promise<number> {
     const antwort = await anfrage('POST', '/api/artikel', {
-      ean: String(laufendeEan++),
+      ean: eanMitPruefziffer(String(laufendeEan++)),
       name: 'Testartikel',
       kategorie: 'Kühlregal',
       einkaufspreisCent: 50,

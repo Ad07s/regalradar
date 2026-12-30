@@ -9,6 +9,7 @@ import { logger } from 'hono/logger';
 import { z } from 'zod';
 import type { Db } from './db/client.ts';
 import { isoDatum } from './domain/datum.ts';
+import { istGueltigeEan } from './domain/ean.ts';
 import { ladeArtikelDetail, ladeMhdListe, ladeRegeln, ladeUebersicht } from './services/bestand.ts';
 import {
   ladeBestellungen,
@@ -67,7 +68,10 @@ const isoDatumSchema = z.iso.date({ message: 'Datum im Format JJJJ-MM-TT erwarte
 const menge = z.number().int().positive().max(100_000);
 
 const artikelSchema = z.object({
-  ean: z.string().regex(/^\d{8,14}$/, 'EAN muss aus 8–14 Ziffern bestehen'),
+  ean: z
+    .string()
+    .regex(/^(\d{8}|\d{12,14})$/, 'muss aus 8, 12, 13 oder 14 Ziffern bestehen')
+    .refine(istGueltigeEan, 'Prüfziffer stimmt nicht – bitte auf Tippfehler prüfen'),
   name: z.string().trim().min(2).max(120),
   kategorie: z.string().trim().min(2).max(60),
   einkaufspreisCent: preisCent,

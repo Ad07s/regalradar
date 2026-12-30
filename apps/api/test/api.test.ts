@@ -9,7 +9,7 @@ let t: Awaited<ReturnType<typeof testApp>>;
 const anfrage = (methode: string, pfad: string, body?: unknown) => t.anfrage(methode, pfad, body);
 
 const joghurt = {
-  ean: '4000000000017',
+  ean: '4099999999996',
   name: 'Testjoghurt 500 g',
   kategorie: 'Kühlregal',
   einkaufspreisCent: 50,
@@ -83,7 +83,7 @@ describe('Artikel und Wareneingang', () => {
 
 describe('MHD-Monitor', () => {
   it('schlägt Rabatte vor, setzt sie und rechnet sie beim Verkauf ein', async () => {
-    const a = await anfrage('POST', '/api/artikel', { ...joghurt, ean: '4000000000024', name: 'Testmilch' });
+    const a = await anfrage('POST', '/api/artikel', { ...joghurt, ean: '4088888888886', name: 'Testmilch' });
     await anfrage('POST', '/api/lager/wareneingang', { artikelId: a.daten.id, menge: 3, mhd: '2026-03-11' });
 
     const liste = await anfrage('GET', '/api/mhd?maxTage=2');

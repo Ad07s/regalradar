@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { abcAnalyse } from '../src/domain/abc.ts';
 import { isoDatum, plusTage, tagesbeginn, tageZwischen, wochentag } from '../src/domain/datum.ts';
 import { berechneDisposition, tagesverbrauch } from '../src/domain/disposition.ts';
+import { eanMitPruefziffer, istGueltigeEan } from '../src/domain/ean.ts';
 import { fefoReihenfolge, planeEntnahme } from '../src/domain/fefo.ts';
 import {
   dringendsterStatus,
@@ -38,6 +39,20 @@ describe('Datum', () => {
   it('kennt Wochentage', () => {
     expect(wochentag('2026-03-08')).toBe(0);
     expect(wochentag('2026-03-14')).toBe(6);
+  });
+});
+
+describe('EAN', () => {
+  it('berechnet die Prüfziffer', () => {
+    expect(eanMitPruefziffer('400638133393')).toBe('4006381333931');
+    expect(eanMitPruefziffer('9638507')).toBe('96385074');
+  });
+
+  it('erkennt Tippfehler und falsche Längen', () => {
+    expect(istGueltigeEan('4006381333931')).toBe(true);
+    expect(istGueltigeEan('96385074')).toBe(true);
+    expect(istGueltigeEan('4006381333932')).toBe(false);
+    expect(istGueltigeEan('4006381333')).toBe(false);
   });
 });
 
