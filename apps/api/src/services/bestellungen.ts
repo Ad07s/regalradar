@@ -69,6 +69,7 @@ export async function ladeBestellungen(db: Db) {
       status: k.status,
       erstelltAm: k.erstelltAm.toISOString(),
       geliefertAm: k.geliefertAm?.toISOString() ?? null,
+      storniertAm: k.storniertAm?.toISOString() ?? null,
       positionen: pos.map(({ bestellungId: _, ...p }) => p),
       summeCent: pos.reduce((s, p) => s + p.menge * p.einkaufspreisCent, 0),
     };
@@ -93,14 +94,29 @@ export async function legeBestellungAn(db: Db, positionen: { artikelId: number; 
   });
 }
 
+/**
+ * Lädt eine offene Bestellung und sperrt sie. Eine zweite, gleichzeitige Buchung (Doppelklick, zweites Gerät)
+ * wartet hier und sieht danach den neuen Status.
+ */
+async function sperreOffeneBestellung(tx: Db, id: number) {
+  const [kopf] = await tx.select().from(bestellung).where(eq(bestellung.id, id)).for('update');
+  if (!kopf) throw nichtGefunden('Bestellung');
+  if (kopf.status === 'GELIEFERT') throw new FachlicherFehler('Diese Bestellung wurde bereits geliefert', 409);
+  if (kopf.status === 'STORNIERT') throw new FachlicherFehler('Diese Bestellung wurde storniert', 409);
+}
+
+export async function storniereBestellung(db: Db, id: number, jetzt: Date) {
+  return db.transaction(async (tx) => {
+    await sperreOffeneBestellung(tx, id);
+    await tx.update(bestellung).set({ status: 'STORNIERT', storniertAm: jetzt }).where(eq(bestellung.id, id));
+    return { id };
+  });
+}
+
 /** Lieferung einer Bestellung: legt je Position eine Charge an (MHD = heute + Haltbarkeit). */
 export async function liefereBestellung(db: Db, id: number, heute: string, jetzt: Date) {
   return db.transaction(async (tx) => {
-    // Zeile sperren: Eine zweite, gleichzeitige Lieferung wartet hier und sieht danach den neuen Status.
-    const [kopf] = await tx.select().from(bestellung).where(eq(bestellung.id, id)).for('update');
-    if (!kopf) throw nichtGefunden('Bestellung');
-    if (kopf.status !== 'OFFEN') throw new FachlicherFehler('Diese Bestellung wurde bereits geliefert', 409);
-
+    await sperreOffeneBestellung(tx, id);
     const positionen = await tx
       .select({
         artikelId: bestellposition.artikelId,

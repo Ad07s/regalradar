@@ -16,6 +16,7 @@ import {
   ladeBestellvorschlaege,
   legeBestellungAn,
   liefereBestellung,
+  storniereBestellung,
 } from './services/bestellungen.ts';
 import {
   bucheVerkauf,
@@ -158,6 +159,9 @@ const bestellRoutes = new Hono<Env>()
       }),
     ),
     async (c) => c.json(await legeBestellungAn(c.var.db, c.req.valid('json').positionen, c.var.jetzt), 201),
+  )
+  .post('/:id/storno', validiere('param', idParam), async (c) =>
+    c.json(await storniereBestellung(c.var.db, c.req.valid('param').id, c.var.jetzt)),
   )
   .post('/:id/lieferung', validiere('param', idParam), async (c) =>
     c.json(await liefereBestellung(c.var.db, c.req.valid('param').id, c.var.heute, c.var.jetzt)),

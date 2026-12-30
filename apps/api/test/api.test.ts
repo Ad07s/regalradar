@@ -148,6 +148,38 @@ describe('Bestellungen', () => {
   });
 });
 
+describe('Storno', () => {
+  it('storniert eine offene Bestellung, danach ist sie nicht mehr unterwegs', async () => {
+    const artikelId = await t.neuerArtikel();
+    const b = await anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId, menge: 7 }] });
+    expect((await anfrage('GET', `/api/artikel/${artikelId}`)).daten.artikel.offeneMenge).toBe(7);
+
+    expect((await anfrage('POST', `/api/bestellungen/${b.daten.id}/storno`)).status).toBe(200);
+    expect((await anfrage('GET', `/api/artikel/${artikelId}`)).daten.artikel.offeneMenge).toBe(0);
+
+    const liste = await anfrage('GET', '/api/bestellungen');
+    const eintrag = liste.daten.find((x: { id: number }) => x.id === b.daten.id);
+    expect(eintrag.status).toBe('STORNIERT');
+    expect(eintrag.storniertAm).toBe(JETZT.toISOString());
+  });
+
+  it('lässt sich nach Storno oder Lieferung nicht mehr ändern', async () => {
+    const artikelId = await t.neuerArtikel();
+    const neu = () => anfrage('POST', '/api/bestellungen', { positionen: [{ artikelId, menge: 1 }] });
+
+    const storniert = (await neu()).daten.id;
+    await anfrage('POST', `/api/bestellungen/${storniert}/storno`);
+    const lieferung = await anfrage('POST', `/api/bestellungen/${storniert}/lieferung`);
+    expect(lieferung.status).toBe(409);
+    expect(lieferung.daten.fehler).toContain('storniert');
+
+    const geliefert = (await neu()).daten.id;
+    await anfrage('POST', `/api/bestellungen/${geliefert}/lieferung`);
+    expect((await anfrage('POST', `/api/bestellungen/${geliefert}/storno`)).status).toBe(409);
+    expect((await anfrage('POST', '/api/bestellungen/9999/storno')).status).toBe(404);
+  });
+});
+
 describe('Testdaten', () => {
   it('ergeben im Dashboard und in der ABC-Analyse denselben Umsatz – an jedem Wochentag', async () => {
     for (const tag of ['2026-03-10', '2026-03-12', '2026-12-30']) {

@@ -26,7 +26,7 @@ const MAX_UEBERBESTELLUNG = 2.6;
 type Artikel = (typeof KATALOG)[number]['artikel'];
 type Charge = Required<typeof charge.$inferInsert>;
 type Bewegung = typeof lagerbewegung.$inferInsert;
-type Bestellung = Required<typeof bestellung.$inferInsert>;
+type Bestellung = Omit<Required<typeof bestellung.$inferInsert>, 'storniertAm'>;
 type Position = typeof bestellposition.$inferInsert;
 interface OffenePosition {
   bestellungId: number;

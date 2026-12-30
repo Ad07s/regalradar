@@ -44,7 +44,7 @@ export const lagerbewegung = pgTable('lagerbewegung', {
   zeitpunkt: timestamp('zeitpunkt', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
 });
 
-export const bestellstatus = ['OFFEN', 'GELIEFERT'] as const;
+export const bestellstatus = ['OFFEN', 'GELIEFERT', 'STORNIERT'] as const;
 export type Bestellstatus = (typeof bestellstatus)[number];
 
 export const bestellung = pgTable('bestellung', {
@@ -52,6 +52,7 @@ export const bestellung = pgTable('bestellung', {
   status: text('status', { enum: bestellstatus }).notNull().default('OFFEN'),
   erstelltAm: timestamp('erstellt_am', { withTimezone: true, mode: 'date' }).notNull().defaultNow(),
   geliefertAm: timestamp('geliefert_am', { withTimezone: true, mode: 'date' }),
+  storniertAm: timestamp('storniert_am', { withTimezone: true, mode: 'date' }),
 });
 
 export const bestellposition = pgTable('bestellposition', {
