@@ -1,26 +1,36 @@
 const euroFormat = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
-const euroKurz = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+const euroGanz = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 const zahlFormat = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 });
 const prozentFormat = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 });
+const zeitFormat = new Intl.DateTimeFormat('de-DE', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'Europe/Berlin',
+});
+const heuteFormat = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'short', timeZone: 'Europe/Berlin' });
 
 export const euro = (cent: number) => euroFormat.format(cent / 100);
-export const euroGerundet = (cent: number) => euroKurz.format(cent / 100);
+export const euroGerundet = (cent: number) => euroGanz.format(cent / 100);
 export const zahl = (n: number) => zahlFormat.format(n);
 export const prozent = (anteil: number) => prozentFormat.format(anteil);
+export const zeitpunkt = (iso: string) => zeitFormat.format(new Date(iso));
 
 /** '2026-03-10' → '10.03.' (mit Jahr: '10.03.2026') */
 export function datum(iso: string, mitJahr = false): string {
-  const [j, m, t] = iso.slice(0, 10).split('-');
-  return mitJahr ? `${t}.${m}.${j}` : `${t}.${m}.`;
+  const [jahr, monat, tag] = iso.split('-');
+  return mitJahr ? `${tag}.${monat}.${jahr}` : `${tag}.${monat}.`;
 }
 
-export function zeitpunkt(iso: string): string {
-  return new Date(iso).toLocaleString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+/** '2026-03-10' → 'Dienstag, 10. März' */
+export function datumLang(iso: string): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+/** 'Heute', 'Morgen' oder der Wochentag */
+export function tagName(iso: string, restTage: number): string {
+  if (restTage === 0) return 'Heute';
+  if (restTage === 1) return 'Morgen';
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'long' });
 }
 
 export function restTageText(rest: number): string {
@@ -31,6 +41,8 @@ export function restTageText(rest: number): string {
   return `noch ${rest} Tage`;
 }
 
+export const anzahl = (n: number, einzahl: string, mehrzahl: string) => `${zahl(n)} ${n === 1 ? einzahl : mehrzahl}`;
+
 /** Euro-Eingabe ('1,29' oder '1.29') → Cent; null bei ungültiger Eingabe. */
 export function euroZuCent(eingabe: string): number | null {
   const normal = eingabe.trim().replace(',', '.');
@@ -38,12 +50,13 @@ export function euroZuCent(eingabe: string): number | null {
   return Math.round(Number(normal) * 100);
 }
 
-export function heuteIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+/** 129 → '1,29' für Eingabefelder */
+export const centZuEingabe = (cent: number) => (cent / 100).toFixed(2).replace('.', ',');
+
+export const heuteIso = () => heuteFormat.format(new Date());
 
 export function plusTageIso(iso: string, tage: number): string {
-  const [j, m, t] = iso.split('-').map(Number) as [number, number, number];
-  return new Date(Date.UTC(j, m - 1, t + tage)).toISOString().slice(0, 10);
+  const tag = new Date(`${iso}T00:00:00Z`);
+  tag.setUTCDate(tag.getUTCDate() + tage);
+  return tag.toISOString().slice(0, 10);
 }
