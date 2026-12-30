@@ -1,174 +1,232 @@
+import { Printer } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { AbschreibenDialog, type AbzuschreibendeCharge } from '../components/AbschreibenDialog.tsx';
+import { Preis } from '../components/Etikett.tsx';
 import { RabattregelEditor } from '../components/RabattregelEditor.tsx';
-import { fehlertext, useToast } from '../components/Toast.tsx';
-import { Abschnitt, Fehlerhinweis, Laden, Leer, RabattAufkleber, Seitenkopf, StatusMarke } from '../components/ui.tsx';
-import { datum, euro, restTageText } from '../lib/format.ts';
-import { useAbgelaufeneAbschreiben, useMhdListe, useRabattSetzen } from '../lib/queries.ts';
+import { useAktion } from '../components/Toast.tsx';
+import {
+  Abschnitt,
+  Fehlerhinweis,
+  Laden,
+  Leer,
+  RabattAufkleber,
+  Rueckfrage,
+  Seitenkopf,
+  StatusMarke,
+  Umschalter,
+} from '../components/ui.tsx';
+import { anzahl, datum, euro, restTageText } from '../lib/format.ts';
+import {
+  type MhdEintrag,
+  useAbgelaufeneAbschreiben,
+  useMhdListe,
+  useRabattSetzen,
+  useVorschlaegeUebernehmen,
+} from '../lib/queries.ts';
+
+const hatVorschlag = (m: MhdEintrag) => m.rabattVorschlag > m.rabattProzent;
 
 const FILTER = [
-  { wert: 'alle', text: 'Nächste 7 Tage' },
-  { wert: 'abgelaufen', text: 'Abgelaufen' },
-  { wert: 'kritisch', text: 'Kritisch (≤ 2 Tage)' },
-  { wert: 'bald', text: 'Bald (3–5 Tage)' },
+  { wert: 'alle', text: 'Alle', passt: () => true },
+  { wert: 'abgelaufen', text: 'Abgelaufen', passt: (m: MhdEintrag) => m.status === 'abgelaufen' },
+  { wert: 'vorschlag', text: 'Rabatt empfohlen', passt: hatVorschlag },
+  { wert: 'reduziert', text: 'Reduziert', passt: (m: MhdEintrag) => m.rabattProzent > 0 && m.restTage >= 0 },
 ] as const;
-type Filter = (typeof FILTER)[number]['wert'];
 
 export function MhdSeite() {
   const [params, setParams] = useSearchParams();
-  const filter = (FILTER.find((f) => f.wert === params.get('filter'))?.wert ?? 'alle') as Filter;
-  const { data, isPending, error } = useMhdListe(7);
-  const rabatt = useRabattSetzen();
+  const { data, isPending, error } = useMhdListe();
+  const uebernehmen = useVorschlaegeUebernehmen();
   const alleAbschreiben = useAbgelaufeneAbschreiben();
-  const toast = useToast();
+  const fuehreAus = useAktion();
   const [abschreiben, setAbschreiben] = useState<AbzuschreibendeCharge | null>(null);
+  const [rueckfrage, setRueckfrage] = useState(false);
 
-  const liste = (data ?? []).filter((m) => filter === 'alle' || m.status === filter);
-  const anzahlAbgelaufen = (data ?? []).filter((m) => m.status === 'abgelaufen').length;
-  const zaehle = (f: Filter) => (f === 'alle' ? data?.length : data?.filter((m) => m.status === f).length);
+  if (isPending) return <Laden />;
+  if (error) return <Fehlerhinweis fehler={error} />;
 
-  async function rabattUebernehmen(chargeId: number, prozent: number, name: string) {
-    try {
-      await rabatt.mutateAsync({ chargeId, rabattProzent: prozent });
-      toast(`${name}: −${prozent} % gesetzt. Neues Preisschild ins Regal!`);
-    } catch (err) {
-      toast(fehlertext(err), 'fehler');
-    }
-  }
-
-  async function abgelaufeneAbschreiben() {
-    try {
-      const r = await alleAbschreiben.mutateAsync();
-      toast(`${r.anzahlChargen} Chargen (${r.menge} Stück) abgeschrieben`);
-    } catch (err) {
-      toast(fehlertext(err), 'fehler');
-    }
-  }
+  const filter = FILTER.find((f) => f.wert === params.get('filter')) ?? FILTER[0];
+  const liste = data.filter(filter.passt);
+  const abgelaufen = data.filter((m) => m.status === 'abgelaufen');
+  const vorschlaege = data.filter(hatVorschlag);
+  const reduziert = data.filter((m) => m.rabattProzent > 0 && m.restTage >= 0);
 
   return (
     <>
       <Seitenkopf
         titel="MHD-Monitor"
-        text="Ware, die bald abläuft, rechtzeitig reduzieren statt wegwerfen. Abgelaufene Ware darf nicht mehr verkauft werden."
+        text="Ware, die in den nächsten 7 Tagen abläuft. Die Prognose zeigt, was beim aktuellen Absatz übrig bleibt. Nur dafür lohnt sich ein Rabatt."
         aktionen={
-          anzahlAbgelaufen > 0 && (
-            <button
-              type="button"
-              className="knopf-gefahr"
-              onClick={abgelaufeneAbschreiben}
-              disabled={alleAbschreiben.isPending}
-            >
-              Alle {anzahlAbgelaufen} abgelaufenen abschreiben
-            </button>
-          )
+          <>
+            {reduziert.length > 0 && (
+              <Link to="/etiketten" className="knopf-sekundaer">
+                <Printer className="size-4" aria-hidden /> Etiketten drucken
+              </Link>
+            )}
+            {abgelaufen.length > 0 && (
+              <button type="button" className="knopf-gefahr" onClick={() => setRueckfrage(true)}>
+                Abgelaufenes abschreiben
+              </button>
+            )}
+            {vorschlaege.length > 0 && (
+              <button
+                type="button"
+                className="knopf-etikett"
+                disabled={uebernehmen.isPending}
+                onClick={() =>
+                  fuehreAus(
+                    () => uebernehmen.mutateAsync(undefined),
+                    (r) => `${anzahl(r.anzahl, 'Charge', 'Chargen')} reduziert. Jetzt die neuen Etiketten drucken.`,
+                  )
+                }
+              >
+                {vorschlaege.length === 1 ? 'Empfohlenen Rabatt setzen' : `Alle ${vorschlaege.length} Rabatte setzen`}
+              </button>
+            )}
+          </>
         }
       />
 
-      <div className="grid items-start gap-6 xl:grid-cols-[1fr_18rem]">
+      <div className="grid items-start gap-6 xl:grid-cols-[1fr_19rem]">
         <div>
-          <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter">
-            {FILTER.map((f) => (
-              <button
-                key={f.wert}
-                type="button"
-                aria-pressed={filter === f.wert}
-                onClick={() => setParams(f.wert === 'alle' ? {} : { filter: f.wert })}
-                className={`rounded-full border px-3 py-1 text-sm font-medium ${
-                  filter === f.wert ? 'border-tinte bg-tinte text-white' : 'border-linie bg-flaeche hover:border-grau'
-                }`}
-              >
-                {f.text} <span className="tabular-nums opacity-70">{zaehle(f.wert) ?? ''}</span>
-              </button>
-            ))}
+          <div className="mb-3">
+            <Umschalter
+              name="Filter"
+              optionen={FILTER.map((f) => ({ wert: f.wert, text: f.text, zahl: data.filter(f.passt).length }))}
+              wert={filter.wert}
+              onWechsel={(wert) => setParams(wert === 'alle' ? {} : { filter: wert }, { replace: true })}
+            />
           </div>
-
-          {isPending ? (
-            <Laden />
-          ) : error ? (
-            <Fehlerhinweis fehler={error} />
-          ) : liste.length === 0 ? (
-            <Abschnitt>
-              <Leer>In dieser Ansicht ist nichts zu tun.</Leer>
-            </Abschnitt>
-          ) : (
-            <ul className="space-y-3">
-              {liste.map((m) => {
-                const abgelaufen = m.status === 'abgelaufen';
-                const vorschlagHoeher = m.rabattVorschlag > m.rabattProzent;
-                return (
-                  <li
-                    key={m.chargeId}
-                    className={`grid gap-x-4 gap-y-3 rounded-lg border bg-flaeche p-4 sm:grid-cols-[1fr_auto] ${
-                      abgelaufen ? 'border-ampel-rot/40' : 'border-linie'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Link to={`/artikel/${m.artikelId}`} className="text-lg font-semibold hover:text-regal">
-                          {m.artikelName}
-                        </Link>
-                        <StatusMarke status={m.status} />
-                      </div>
-                      <div className="mt-0.5 text-sm text-grau">
-                        {m.menge} Stück, MHD {datum(m.mhd, true)},{' '}
-                        <span className={abgelaufen ? 'font-medium text-ampel-rot' : ''}>
-                          {restTageText(m.restTage)}
-                        </span>
-                      </div>
-                      <div className="mt-2 flex items-center gap-3">
-                        {m.rabattProzent > 0 ? (
-                          <>
-                            <span className="text-grau line-through">{euro(m.verkaufspreisCent)}</span>
-                            <span className="font-schild text-2xl font-bold">{euro(m.preisNachRabattCent)}</span>
-                            <RabattAufkleber prozent={m.rabattProzent} />
-                          </>
-                        ) : (
-                          <span className="font-schild text-2xl font-bold">{euro(m.verkaufspreisCent)}</span>
-                        )}
-                        <span className="text-sm text-grau">Warenwert {euro(m.warenwertCent)}</span>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-stretch sm:justify-center">
-                      {!abgelaufen && vorschlagHoeher && (
-                        <button
-                          type="button"
-                          className="knopf border border-[#d9ad12] bg-etikett text-tinte hover:bg-[#f2c21b]"
-                          onClick={() => rabattUebernehmen(m.chargeId, m.rabattVorschlag, m.artikelName)}
-                          disabled={rabatt.isPending}
-                        >
-                          {m.rabattProzent > 0 ? 'Auf' : 'Rabatt'} −{m.rabattVorschlag} % setzen
-                        </button>
-                      )}
-                      {!abgelaufen && !vorschlagHoeher && m.rabattProzent === 0 && (
-                        <span className="text-sm text-grau">Noch kein Rabatt nötig</span>
-                      )}
-                      <button
-                        type="button"
-                        className={abgelaufen ? 'knopf-gefahr' : 'knopf-sekundaer'}
-                        onClick={() =>
-                          setAbschreiben({
-                            chargeId: m.chargeId,
-                            artikelName: m.artikelName,
-                            menge: m.menge,
-                            abgelaufen,
-                          })
-                        }
-                      >
-                        Abschreiben
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <Abschnitt>
+            {liste.length === 0 ? (
+              <Leer>
+                {filter.wert === 'alle'
+                  ? 'In den nächsten 7 Tagen läuft nichts ab.'
+                  : 'In dieser Ansicht ist nichts zu tun.'}
+              </Leer>
+            ) : (
+              <ul className="divide-y divide-linie">
+                {liste.map((m) => (
+                  <Zeile key={m.chargeId} eintrag={m} onAbschreiben={setAbschreiben} />
+                ))}
+              </ul>
+            )}
+          </Abschnitt>
         </div>
-
         <RabattregelEditor />
       </div>
 
       <AbschreibenDialog charge={abschreiben} onSchliessen={() => setAbschreiben(null)} />
+      <Rueckfrage
+        offen={rueckfrage}
+        titel="Abgelaufene Ware abschreiben?"
+        bestaetigen={`${anzahl(abgelaufen.length, 'Charge', 'Chargen')} abschreiben`}
+        laeuft={alleAbschreiben.isPending}
+        onSchliessen={() => setRueckfrage(false)}
+        onBestaetigt={async () => {
+          await fuehreAus(
+            () => alleAbschreiben.mutateAsync(undefined),
+            (r) => `${r.menge} Stück aus ${anzahl(r.anzahlChargen, 'Charge', 'Chargen')} abgeschrieben`,
+          );
+          setRueckfrage(false);
+        }}
+      >
+        <p>Nimm die Ware vorher aus dem Regal. Die Abschrift lässt sich nicht zurücknehmen.</p>
+        <ul className="mt-3 space-y-1 text-tinte">
+          {abgelaufen.map((m) => (
+            <li key={m.chargeId} className="flex justify-between gap-4">
+              {m.artikelName} <span className="tabular-nums">{m.menge} Stück</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 flex justify-between border-t border-linie pt-3 font-semibold text-tinte">
+          Einkaufswert <span className="tabular-nums">{euro(abgelaufen.reduce((s, m) => s + m.warenwertCent, 0))}</span>
+        </p>
+      </Rueckfrage>
     </>
+  );
+}
+
+function Zeile({
+  eintrag: m,
+  onAbschreiben,
+}: {
+  eintrag: MhdEintrag;
+  onAbschreiben: (c: AbzuschreibendeCharge) => void;
+}) {
+  const rabatt = useRabattSetzen();
+  const fuehreAus = useAktion();
+  const abgelaufen = m.status === 'abgelaufen';
+
+  return (
+    <li className="grid gap-x-6 gap-y-3 px-5 py-4 sm:grid-cols-[1fr_12rem_auto] sm:items-center">
+      <div>
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <Link to={`/artikel/${m.artikelId}`} className="font-semibold hover:text-akzent hover:underline">
+            {m.artikelName}
+          </Link>
+          <StatusMarke status={m.status} />
+        </div>
+        <div className="mt-0.5 text-sm text-grau">
+          {m.menge} Stück, MHD {datum(m.mhd, true)}, {restTageText(m.restTage)}
+        </div>
+        {!abgelaufen && (
+          <div className="mt-2 flex items-center gap-3">
+            <Preis cent={m.preisNachRabattCent} className="text-2xl" />
+            {m.rabattProzent > 0 && (
+              <>
+                <span className="text-sm text-grau line-through">{euro(m.verkaufspreisCent)}</span>
+                <RabattAufkleber prozent={m.rabattProzent} />
+              </>
+            )}
+          </div>
+        )}
+      </div>
+      {abgelaufen ? <span className="text-sm">Warenwert {euro(m.warenwertCent)}</span> : <Prognose eintrag={m} />}
+      <div className="flex flex-wrap gap-2 sm:w-40 sm:flex-col">
+        {m.rabattVorschlag > m.rabattProzent && (
+          <button
+            type="button"
+            className="knopf-etikett"
+            disabled={rabatt.isPending}
+            onClick={() =>
+              fuehreAus(
+                () => rabatt.mutateAsync({ chargeId: m.chargeId, rabattProzent: m.rabattVorschlag }),
+                () => `${m.artikelName} um ${m.rabattVorschlag} % reduziert`,
+              )
+            }
+          >
+            −{m.rabattVorschlag} % setzen
+          </button>
+        )}
+        <button
+          type="button"
+          className={abgelaufen ? 'knopf-gefahr' : 'knopf-sekundaer'}
+          onClick={() => onAbschreiben({ ...m, abgelaufen })}
+        >
+          Abschreiben
+        </button>
+      </div>
+    </li>
+  );
+}
+
+/** Balken: wie viel der Charge sich bis zum MHD voraussichtlich verkauft und wie viel übrig bleibt. */
+function Prognose({ eintrag: { menge, prognoseRest } }: { eintrag: MhdEintrag }) {
+  return (
+    <div className="text-sm">
+      <div className="mb-1 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+        <div className="bg-gruen" style={{ flexGrow: menge - prognoseRest }} />
+        <div className="bg-rot" style={{ flexGrow: prognoseRest }} />
+      </div>
+      {prognoseRest === 0 ? (
+        <span className="text-grau">Verkauft sich rechtzeitig</span>
+      ) : (
+        <span>
+          <strong>{prognoseRest} Stück</strong> bleiben übrig
+        </span>
+      )}
+    </div>
   );
 }

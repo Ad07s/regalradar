@@ -1,95 +1,98 @@
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useRabattregeln, useRabattregelnSpeichern } from '../lib/queries.ts';
-import { fehlertext, useToast } from './Toast.tsx';
-import { Abschnitt, Laden } from './ui.tsx';
+import { useAktion } from './Toast.tsx';
+import { Abschnitt } from './ui.tsx';
 
-type Regel = { maxRestTage: number; rabattProzent: number };
-
-export function RabattregelEditor() {
-  const { data, isPending } = useRabattregeln();
-  return (
-    <Abschnitt titel="Rabattregeln">
-      {isPending || !data ? <Laden /> : <Formular key={JSON.stringify(data)} start={data} />}
-    </Abschnitt>
-  );
+interface Regel {
+  id: number;
+  tage: string;
+  prozent: string;
 }
 
-function Formular({ start }: { start: Regel[] }) {
-  const [regeln, setRegeln] = useState(start);
+export function RabattregelEditor() {
+  const { data } = useRabattregeln();
+  if (!data) return null;
+  // Der key setzt das Formular zurück, sobald sich die gespeicherten Regeln ändern.
+  return <Formular key={JSON.stringify(data)} gespeichert={data} />;
+}
+
+function Formular({ gespeichert }: { gespeichert: { maxRestTage: number; rabattProzent: number }[] }) {
+  const start = gespeichert.map((r, id) => ({ id, tage: String(r.maxRestTage), prozent: String(r.rabattProzent) }));
+  const [regeln, setRegeln] = useState<Regel[]>(start);
   const speichern = useRabattregelnSpeichern();
-  const toast = useToast();
+  const fuehreAus = useAktion();
   const geaendert = JSON.stringify(regeln) !== JSON.stringify(start);
 
-  const aendere = (i: number, feld: keyof Regel, wert: string) =>
-    setRegeln(regeln.map((r, j) => (j === i ? { ...r, [feld]: Number(wert) } : r)));
+  const aendere = (id: number, neu: Partial<Regel>) =>
+    setRegeln(regeln.map((r) => (r.id === id ? { ...r, ...neu } : r)));
 
-  async function absenden() {
-    try {
-      const sortiert = [...regeln].sort((a, b) => a.maxRestTage - b.maxRestTage);
-      await speichern.mutateAsync(sortiert);
-      toast('Rabattregeln gespeichert');
-    } catch (err) {
-      toast(fehlertext(err), 'fehler');
-    }
+  function ergaenze() {
+    const laengste = Math.max(0, ...regeln.map((r) => Number(r.tage)));
+    const id = Math.max(-1, ...regeln.map((r) => r.id)) + 1;
+    setRegeln([...regeln, { id, tage: String(Math.min(30, laengste + 2)), prozent: '10' }]);
   }
 
   return (
-    <div className="p-4">
-      <p className="mb-3 text-sm text-grau">Es gilt die erste Regel, deren Tagesgrenze passt.</p>
-      <ul className="space-y-2">
-        {regeln.map((r, i) => (
-          <li key={i} className="flex items-center gap-2 text-sm">
-            <span className="text-grau">bis</span>
-            <input
-              aria-label="Resttage bis"
-              className="eingabe w-14 px-2 text-center"
-              type="number"
-              min={0}
-              max={30}
-              value={r.maxRestTage}
-              onChange={(e) => aendere(i, 'maxRestTage', e.target.value)}
-            />
-            <span className="text-grau">Tage</span>
-            <input
-              aria-label="Rabatt in Prozent"
-              className="eingabe w-14 px-2 text-center"
-              type="number"
-              min={1}
-              max={90}
-              value={r.rabattProzent}
-              onChange={(e) => aendere(i, 'rabattProzent', e.target.value)}
-            />
-            <span className="text-grau">%</span>
-            <button
-              type="button"
-              className="ml-auto rounded p-1 text-grau hover:text-ampel-rot"
-              onClick={() => setRegeln(regeln.filter((_, j) => j !== i))}
-              aria-label={`Regel bis ${r.maxRestTage} Tage entfernen`}
-            >
-              <Trash2 className="size-4" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          type="button"
-          className="knopf-sekundaer"
-          onClick={() =>
-            setRegeln([
-              ...regeln,
-              { maxRestTage: Math.max(0, ...regeln.map((r) => r.maxRestTage)) + 2, rabattProzent: 10 },
-            ])
-          }
-          disabled={regeln.length >= 10}
-        >
-          Regel hinzufügen
-        </button>
-        <button type="button" className="knopf-primaer" onClick={absenden} disabled={!geaendert || speichern.isPending}>
-          Speichern
-        </button>
-      </div>
-    </div>
+    <Abschnitt titel="Rabattregeln">
+      <form
+        className="p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const werte = regeln.map((r) => ({ maxRestTage: Number(r.tage), rabattProzent: Number(r.prozent) }));
+          fuehreAus(
+            () => speichern.mutateAsync(werte),
+            () => 'Rabattregeln gespeichert',
+          );
+        }}
+      >
+        <p className="mb-4 text-sm text-grau">Je näher das MHD, desto höher der Rabatt.</p>
+        <ul className="space-y-2">
+          {regeln.map((r) => (
+            <li key={r.id} className="flex items-center gap-2 text-sm">
+              <span>bis</span>
+              <input
+                aria-label="Tage bis zum MHD"
+                className="eingabe w-14 px-1 text-center"
+                type="number"
+                min={0}
+                max={30}
+                required
+                value={r.tage}
+                onChange={(e) => aendere(r.id, { tage: e.target.value })}
+              />
+              <span>Tage</span>
+              <input
+                aria-label="Rabatt in Prozent"
+                className="eingabe w-14 px-1 text-center"
+                type="number"
+                min={1}
+                max={90}
+                required
+                value={r.prozent}
+                onChange={(e) => aendere(r.id, { prozent: e.target.value })}
+              />
+              <span>%</span>
+              <button
+                type="button"
+                className="ml-auto rounded-md p-2 text-grau hover:bg-vertieft hover:text-rot"
+                onClick={() => setRegeln(regeln.filter((x) => x.id !== r.id))}
+                aria-label={`Regel „bis ${r.tage} Tage“ entfernen`}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex items-center justify-between gap-2">
+          <button type="button" className="textknopf" onClick={ergaenze} disabled={regeln.length >= 10}>
+            <Plus className="size-4" aria-hidden /> Regel
+          </button>
+          <button type="submit" className="knopf-primaer" disabled={!geaendert || speichern.isPending}>
+            Speichern
+          </button>
+        </div>
+      </form>
+    </Abschnitt>
   );
 }
