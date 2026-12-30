@@ -4,8 +4,10 @@ import { join } from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { zValidator } from '@hono/zod-validator';
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
 import { HTTPException } from 'hono/http-exception';
 import { logger } from 'hono/logger';
+import { secureHeaders } from 'hono/secure-headers';
 import { z } from 'zod';
 import type { Db } from './db/client.ts';
 import { isoDatum } from './domain/datum.ts';
@@ -232,6 +234,8 @@ export type AppType = typeof routes;
 export function erstelleApp({ db, jetzt = () => new Date(), log = false, frontendOrdner }: AppAbhaengigkeiten) {
   const app = new Hono<Env>();
   if (log) app.use(logger());
+  app.use(secureHeaders());
+  app.use(compress());
 
   app.use('/api/*', async (c, next) => {
     const zeitpunkt = jetzt();
@@ -254,7 +258,15 @@ export function erstelleApp({ db, jetzt = () => new Date(), log = false, fronten
   app.route('/api', routes);
 
   if (frontendOrdner) {
-    app.use('/assets/*', serveStatic({ root: frontendOrdner }));
+    // Dateinamen in /assets enthalten einen Hash: Ändert sich der Inhalt, ändert sich der Name. Deshalb
+    // darf der Browser sie unbegrenzt behalten.
+    app.use(
+      '/assets/*',
+      serveStatic({
+        root: frontendOrdner,
+        onFound: (_pfad, c) => c.header('Cache-Control', 'public, max-age=31536000, immutable'),
+      }),
+    );
     app.use('/favicon.svg', serveStatic({ root: frontendOrdner }));
     // Single-Page-App: alle anderen Pfade (außer /api) liefern index.html, React Router übernimmt.
     app.get('*', async (c, next) =>
