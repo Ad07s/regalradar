@@ -13,11 +13,16 @@
     "build": "npm run build -w @regalradar/web",
     "start": "npm run start -w @regalradar/api",
     "typecheck": "npm run typecheck --workspaces",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "knip": "knip",
     "test": "npm run test --workspaces --if-present",
     "seed": "npm run seed -w @regalradar/api"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "concurrently": "^10.1.0",
+    "knip": "^6.59.0",
     "typescript": "^7.1.2"
   },
   "engines": {
