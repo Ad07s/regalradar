@@ -4,3 +4,6 @@ node_modules
 apps/api/data
 .git
 docs/screenshots
+e2e
+test-results
+playwright-report

@@ -22,7 +22,6 @@ services:
     build: .
     environment:
       DATABASE_URL: postgres://regalradar:regalradar@db:5432/regalradar
-      TZ: Europe/Berlin
     ports:
       - '3000:3000'
     depends_on:
