@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { abcAnalyse } from '../src/domain/abc.ts';
-import { plusTage, tageZwischen } from '../src/domain/datum.ts';
+import { isoDatum, plusTage, tagesbeginn, tageZwischen, wochentag } from '../src/domain/datum.ts';
 import { berechneDisposition, tagesverbrauch } from '../src/domain/disposition.ts';
 import { fefoReihenfolge, planeEntnahme } from '../src/domain/fefo.ts';
 import {
@@ -19,6 +19,25 @@ describe('Datum', () => {
     expect(plusTage('2026-03-31', 1)).toBe('2026-04-01');
     expect(tageZwischen('2026-03-28', '2026-04-02')).toBe(5);
     expect(tageZwischen('2026-04-02', '2026-03-28')).toBe(-5);
+  });
+
+  it('bestimmt „heute“ in deutscher Zeit, egal wo der Server steht', () => {
+    expect(isoDatum(new Date('2026-03-09T23:30:00Z'))).toBe('2026-03-10'); // 00:30 Uhr Winterzeit
+    expect(isoDatum(new Date('2026-07-09T22:30:00Z'))).toBe('2026-07-10'); // 00:30 Uhr Sommerzeit
+  });
+
+  it.each([
+    ['2026-01-15', '2026-01-14T23:00:00.000Z'],
+    ['2026-07-15', '2026-07-14T22:00:00.000Z'],
+    ['2026-03-29', '2026-03-28T23:00:00.000Z'], // Tag der Umstellung auf Sommerzeit
+    ['2026-10-25', '2026-10-24T22:00:00.000Z'], // Tag der Umstellung auf Winterzeit
+  ])('kennt den Tagesbeginn von %s', (tag, erwartet) => {
+    expect(tagesbeginn(tag).toISOString()).toBe(erwartet);
+  });
+
+  it('kennt Wochentage', () => {
+    expect(wochentag('2026-03-08')).toBe(0);
+    expect(wochentag('2026-03-14')).toBe(6);
   });
 });
 

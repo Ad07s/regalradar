@@ -3,12 +3,29 @@
 
 const MS_PRO_TAG = 86_400_000;
 
-/** Lokales Kalenderdatum eines Zeitpunkts als 'YYYY-MM-DD'. */
+/** Die Filiale steht in Deutschland – „heute“ richtet sich nach ihr, nicht nach der Zeitzone des Servers. */
+export const ZEITZONE = 'Europe/Berlin';
+
+// 'sv-SE' formatiert Datumsangaben als 'YYYY-MM-DD HH:mm:ss'
+const datumFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: ZEITZONE, dateStyle: 'short' });
+const zeitFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: ZEITZONE, dateStyle: 'short', timeStyle: 'medium' });
+
+/** Kalenderdatum eines Zeitpunkts in der Filiale als 'YYYY-MM-DD'. */
 export function isoDatum(zeitpunkt: Date): string {
-  const j = zeitpunkt.getFullYear();
-  const m = String(zeitpunkt.getMonth() + 1).padStart(2, '0');
-  const t = String(zeitpunkt.getDate()).padStart(2, '0');
-  return `${j}-${m}-${t}`;
+  return datumFormat.format(zeitpunkt);
+}
+
+/** Zeitpunkt, an dem ein Kalendertag in der Filiale beginnt (Mitternacht deutscher Zeit). */
+export function tagesbeginn(iso: string): Date {
+  const utcMitternacht = alsUtcMs(iso);
+  const ortszeit = zeitFormat.format(utcMitternacht);
+  const versatz = Date.parse(`${ortszeit.replace(' ', 'T')}Z`) - utcMitternacht;
+  return new Date(utcMitternacht - versatz);
+}
+
+/** Wochentag eines Kalendertags: 0 = Sonntag … 6 = Samstag */
+export function wochentag(iso: string): number {
+  return new Date(alsUtcMs(iso)).getUTCDay();
 }
 
 function alsUtcMs(iso: string): number {

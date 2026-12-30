@@ -6,7 +6,7 @@
 // 5 Tage und Rabatte/Abschriften 3 Tage vor „heute“ auf. Dadurch gibt es beim Start
 // offene MHD-Fälle, Bestellvorschläge und noch nicht eingebuchte Lieferungen.
 import { sql } from 'drizzle-orm';
-import { isoDatum, plusTage } from '../domain/datum.ts';
+import { isoDatum, plusTage, tagesbeginn, wochentag } from '../domain/datum.ts';
 import { berechneDisposition } from '../domain/disposition.ts';
 import { planeEntnahme } from '../domain/fefo.ts';
 import { rabattVorschlag, restTage, STANDARD_RABATTREGELN } from '../domain/mhd.ts';
@@ -101,11 +101,11 @@ export function eanMitPruefziffer(zwoelfStellen: string): string {
   return zwoelfStellen + ((10 - (summe % 10)) % 10);
 }
 
-const istSonntag = (iso: string) => new Date(`${iso}T12:00:00`).getDay() === 0;
+const istSonntag = (iso: string) => wochentag(iso) === 0;
 const FEIERTAGE = ['01-01', '05-01', '10-03', '12-25', '12-26'];
 const istGeschlossen = (iso: string) => istSonntag(iso) || FEIERTAGE.includes(iso.slice(5));
 const zeitpunkt = (iso: string, stunde: number, minute: number) =>
-  new Date(`${iso}T${String(stunde).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`);
+  new Date(tagesbeginn(iso).getTime() + (stunde * 60 + minute) * 60_000);
 
 export async function istLeer(db: Db): Promise<boolean> {
   const [z] = await db.select({ anzahl: sql<number>`count(*)::int` }).from(artikel);
@@ -206,7 +206,7 @@ export async function seed(db: Db, jetzt: Date) {
     }
 
     // 3. Verkäufe (FEFO); samstags mehr Kundschaft
-    const faktor = (7 / 6) * (new Date(`${tag}T12:00:00`).getDay() === 6 ? 1.3 : 0.94);
+    const faktor = (7 / 6) * (wochentag(tag) === 6 ? 1.3 : 0.94);
     for (const a of artikelZeilen) {
       const nachfrage = poisson(rate.get(a.id)! * faktor, r);
       for (let kunde = 0; kunde < nachfrage; kunde++) {

@@ -5,7 +5,7 @@ import type { Db } from '../db/client.ts';
 import type { Artikel, Charge } from '../db/schema.ts';
 import { artikel, bestellposition, bestellung, charge, lagerbewegung, rabattregel } from '../db/schema.ts';
 import { type AbcKlasse, abcAnalyse } from '../domain/abc.ts';
-import { isoDatum, plusTage } from '../domain/datum.ts';
+import { isoDatum, plusTage, tagesbeginn } from '../domain/datum.ts';
 import {
   BETRACHTUNGSZEITRAUM_TAGE,
   berechneDisposition,
@@ -54,9 +54,9 @@ export async function ladeRegeln(db: Db): Promise<RegelEingabe[]> {
     .orderBy(asc(rabattregel.maxRestTage));
 }
 
-/** Beginn des Betrachtungszeitraums (lokale Mitternacht vor 30 Tagen). */
+/** Beginn des Betrachtungszeitraums (Mitternacht vor 30 Tagen). */
 export function zeitraumBeginn(heute: string, tage = BETRACHTUNGSZEITRAUM_TAGE): Date {
-  return new Date(`${plusTage(heute, -tage)}T00:00:00`);
+  return tagesbeginn(plusTage(heute, -tage));
 }
 
 async function ladeOffeneMengen(db: Db): Promise<Map<number, number>> {
