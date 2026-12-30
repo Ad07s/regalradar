@@ -2,7 +2,10 @@
 
 **Filial-Warenwirtschaft mit MHD-Management.** RegalRadar zeigt einer Drogerie- oder Supermarktfiliale, was heute zu tun ist: welche Ware abgelaufen ist, was reduziert werden sollte, bevor es im Müll landet, und welche Artikel nachbestellt werden müssen.
 
-![Dashboard „Heute zu tun“](docs/screenshots/heute.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/heute-dunkel.png">
+  <img src="docs/screenshots/heute.png" alt="Startseite: Ware steht auf einer Regalschiene am Tag ihres Mindesthaltbarkeitsdatums">
+</picture>
 
 > Portfolio-Projekt von Abdullah Deligöz (Wirtschaftsinformatik, HKA), entwickelt in Zusammenarbeit mit einer KI. Wie diese Zusammenarbeit ablief, steht in [docs/arbeiten-mit-ki.md](docs/arbeiten-mit-ki.md).
 
@@ -10,23 +13,29 @@
 
 | Bereich | Was die App macht |
 |---|---|
-| **Heute** | Aufgabenliste für den Morgen, Kennzahlen der letzten 30 Tage, Umsatz- und Abschriftverlauf, ABC-Analyse |
-| **Bestand** | Alle Artikel mit Bestand, Meldebestand, Reichweite und nächstem MHD; Suche und Filter; neue Artikel anlegen |
-| **Artikel** | Chargen in Verkaufsreihenfolge (FEFO), Verkaufsverlauf, Bewegungsjournal, Verkauf und Wareneingang buchen |
-| **MHD-Monitor** | Ampel für ablaufende Chargen, Rabattvorschläge nach konfigurierbaren Regeln, Abschreiben mit Grund |
-| **Nachbestellen** | Bestellvorschläge nach dem Bestellpunktverfahren, Bestellung mit einem Klick, Lieferung einbuchen |
-| **Wareneingang** | Ware mit Menge und MHD einbuchen |
+| **Heute** | MHD-Schiene: Ware steht am Tag, an dem sie abläuft. Dazu Aufgaben und Kennzahlen |
+| **MHD-Monitor** | Prognose, wie viel übrig bleibt, und Rabattvorschläge nur dort, wo sie nötig sind. Einzeln oder alle auf einmal setzen, abschreiben, Regeln anpassen |
+| **Etiketten** | Gelbe Rabattetiketten mit scannbarem EAN-13-Barcode drucken |
+| **Bestand** | Suchen, filtern, sortieren, als CSV für Excel exportieren; Artikel anlegen, bearbeiten und auslisten |
+| **Bestellen** | Vorschläge nach dem Bestellpunktverfahren, weitere Artikel ergänzen, stornieren, Lieferung mit abweichender Menge und echtem MHD einbuchen |
+| **Wareneingang** | Artikel mit Handscanner oder Suche erfassen |
+| **Inventur** | Pro Artikel und MHD zählen, Abweichungen sofort sehen und gesammelt buchen |
+| **Auswertung** | Umsatz, Rohertrag, Kategorien, Abschriftgründe und ABC-Analyse mit Vergleich zum Zeitraum davor |
 
-Die Fachlogik dahinter (Meldebestand, Zielbestand, FEFO, ABC-Analyse, Rabattregeln) ist in [docs/fachlogik.md](docs/fachlogik.md) mit Formeln und Beispielen erklärt.
+Die Rechenwege (Meldebestand, FEFO, Absatzprognose, ABC-Analyse, Rohertrag) stehen mit Formeln und Beispielen in [docs/fachlogik.md](docs/fachlogik.md).
 
 <table>
 <tr>
-<td><img src="docs/screenshots/mhd.png" alt="MHD-Monitor"></td>
-<td><img src="docs/screenshots/nachbestellen.png" alt="Bestellvorschläge"></td>
+<td><img src="docs/screenshots/mhd.png" alt="MHD-Monitor mit Prognose"></td>
+<td><img src="docs/screenshots/etiketten.png" alt="Rabattetiketten zum Drucken"></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/bestand.png" alt="Bestandsliste"></td>
-<td><img src="docs/screenshots/artikel.png" alt="Artikeldetail"></td>
+<td><img src="docs/screenshots/artikel.png" alt="Artikelseite mit Regaletikett"></td>
+<td><img src="docs/screenshots/bestellen.png" alt="Bestellung zusammenstellen"></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/auswertung.png" alt="Auswertung"></td>
+<td align="center"><img src="docs/screenshots/mobil.png" alt="MHD-Monitor auf dem Handy" width="260"></td>
 </tr>
 </table>
 
@@ -34,10 +43,10 @@ Die Fachlogik dahinter (Meldebestand, Zielbestand, FEFO, ABC-Analyse, Rabattrege
 
 | Schicht | Technologie |
 |---|---|
-| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS 4, Recharts |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS 4 |
 | Backend | Node.js, [Hono](https://hono.dev), Zod-Validierung, Drizzle ORM |
 | Datenbank | PostgreSQL – lokal ohne Installation über [PGlite](https://pglite.dev) |
-| Qualität | Vitest (44 Tests), strikte TypeScript-Prüfung, GitHub Actions |
+| Qualität | Vitest (95 Tests), Playwright (39 Tests im Browser, inklusive Barrierefreiheit mit axe), Biome, Knip, GitHub Actions |
 | Betrieb | Docker, Docker Compose |
 
 ```mermaid
@@ -60,7 +69,9 @@ Besonderheiten:
 - **Ende-zu-Ende-Typsicherheit:** Das Frontend importiert den Routentyp des Backends. Ändert sich eine API-Antwort, meldet der TypeScript-Compiler im Frontend einen Fehler ([ADR 0003](docs/decisions/0003-typsichere-api-mit-hono-rpc.md)).
 - **Fachlogik als reine Funktionen** in `apps/api/src/domain/` – ohne Datenbank testbar.
 - **Chargen statt einer Bestandszahl:** Jede Lieferung hat ihr eigenes MHD. Nur so funktionieren FEFO und der MHD-Monitor ([Datenmodell](docs/datenmodell.md)).
-- **Realistische Testdaten:** Beim ersten Start werden 30 Tage Filialbetrieb simuliert – mit denselben Fachfunktionen wie die App selbst.
+- **Sicher bei gleichzeitigen Buchungen:** Buchungen sperren die betroffenen Zeilen in der Datenbank. Tests gegen echtes PostgreSQL prüfen, dass nichts doppelt gebucht oder überverkauft wird.
+- **Umsätze bleiben, wie sie waren:** Jede Buchung hält ihren Preis fest. Spätere Preisänderungen verändern die Vergangenheit nicht.
+- **Realistische Testdaten:** Beim ersten Start werden 90 Tage Filialbetrieb simuliert – mit denselben Fachfunktionen wie in der App selbst.
 
 ## Starten
 
@@ -76,8 +87,9 @@ Dann <http://localhost:5173> öffnen. Beim ersten Start legt das Backend die Dat
 | Befehl | Zweck |
 |---|---|
 | `npm run dev` | Backend (Port 3000) und Frontend (Port 5173) im Entwicklungsmodus |
-| `npm test` | Alle Tests |
-| `npm run typecheck` | TypeScript prüfen |
+| `npm test` | Unit- und Integrationstests |
+| `npm run build && npm run e2e` | Browsertests (braucht ein installiertes Google Chrome) |
+| `npm run lint`, `npm run typecheck`, `npm run knip` | Stil, Typen und toten Code prüfen |
 | `npm run seed` | Datenbank auf frische Testdaten zurücksetzen (Backend vorher stoppen) |
 | `npm run build && npm start` | Produktionsmodus: Backend liefert das gebaute Frontend auf Port 3000 mit aus |
 | `docker compose up --build` | App mit PostgreSQL in Docker |
@@ -100,6 +112,7 @@ regalradar/
 │           ├── pages/        eine Datei pro Seite
 │           ├── components/   wiederverwendbare Bausteine
 │           └── lib/          API-Client, Abfragen, Formatierung
+├── e2e/                      Browsertests
 └── docs/                     Konzept, Entscheidungen, Erklärungen
 ```
 
@@ -108,13 +121,13 @@ regalradar/
 - [User Stories](docs/user-stories.md) – was die App können soll, inklusive Ausbaustufen
 - [Datenmodell](docs/datenmodell.md) – ER-Diagramm und Designentscheidungen
 - [Fachlogik](docs/fachlogik.md) – alle Formeln mit Beispielen
-- [Entscheidungen (ADRs)](docs/decisions/) – warum Hono, warum PGlite, warum Hono RPC
+- [Entscheidungen (ADRs)](docs/decisions/) – warum Hono, warum PGlite, warum Hono RPC, warum ein eigenes Diagramm
 - [Projekt erklärt](docs/projekt-erklaert.md) – Rundgang durch den Code, Schritt für Schritt
 - [Arbeiten mit KI](docs/arbeiten-mit-ki.md) – wie das Projekt mit KI-Unterstützung entstanden ist
 
 ## Ausblick
 
-Geplante Ausbaustufen: Barcode-Scanner über die Handykamera, mehrere Filialen mit Umlagerung, Login mit Rollen, Inventur-Modus. Details in den [User Stories](docs/user-stories.md#ausbaustufen-noch-offen).
+Geplante Ausbaustufen: Barcode-Scanner über die Handykamera, Prognose nach Wochentagen, mehrere Filialen mit Umlagerung, Anmeldung mit Rollen. Details in den [User Stories](docs/user-stories.md#ausbaustufen-noch-offen).
 
 ---
 
