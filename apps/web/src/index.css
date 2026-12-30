@@ -139,21 +139,25 @@
     @apply w-full border-collapse text-sm;
   }
   .tabelle th {
-    @apply border-b border-linie px-3 py-2.5 text-left font-medium whitespace-nowrap text-grau;
+    @apply border-b border-linie px-2 py-2.5 text-left font-medium whitespace-nowrap text-grau;
   }
   .tabelle td {
-    @apply border-b border-linie px-3 py-2.5 align-middle;
+    @apply border-b border-linie px-2 py-2.5 align-middle;
   }
   .tabelle tbody tr:last-child td {
     @apply border-b-0;
   }
+  .tabelle th,
+  .tabelle td {
+    @apply sm:px-3;
+  }
   .tabelle th:first-child,
   .tabelle td:first-child {
-    @apply pl-5;
+    @apply pl-4 sm:pl-5;
   }
   .tabelle th:last-child,
   .tabelle td:last-child {
-    @apply pr-5;
+    @apply pr-4 sm:pr-5;
   }
   .tabelle .zahl {
     @apply text-right tabular-nums;

@@ -174,7 +174,7 @@ function Zeile({
       <td className="zahl">
         <input
           aria-label={`Gezählte Menge ${z.name}${z.mhd ? `, MHD ${datum(z.mhd, true)}` : ''}`}
-          className="eingabe w-20 text-right tabular-nums"
+          className="eingabe w-18 text-right tabular-nums sm:w-20"
           type="number"
           min={0}
           inputMode="numeric"

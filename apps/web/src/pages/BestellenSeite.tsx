@@ -97,7 +97,7 @@ function NeueBestellung() {
                   <td className="zahl">
                     <input
                       aria-label={`Bestellmenge ${a.name}`}
-                      className="eingabe w-20 text-right tabular-nums"
+                      className="eingabe w-18 text-right tabular-nums sm:w-20"
                       type="number"
                       min={0}
                       value={eingabe}
