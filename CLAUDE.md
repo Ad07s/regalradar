@@ -9,7 +9,7 @@ Dieses Repo ist ein Portfolio-Projekt. Code, Kommentare, Commits und Doku sind a
 - `npm run typecheck` – muss fehlerfrei sein
 - `npm run lint:fix` – Biome: formatieren und typische Fehler beheben
 - `npm run knip` – findet toten Code
-- `npm run build && npm run e2e` – Browsertests mit Playwright gegen die gebaute App
+- `npm run build && npm run build:demo && npm run e2e` – Browsertests mit Playwright gegen die gebaute App
 
 Vor jedem Commit: `npm run lint && npm run typecheck && npm test`.
 
@@ -18,6 +18,7 @@ Vor jedem Commit: `npm run lint && npm run typecheck && npm test`.
 - `apps/api/src/domain/` – reine Funktionen ohne I/O. Neue Fachregeln gehören hierher und bekommen Unit-Tests in `test/domain.test.ts`.
 - `apps/api/src/services/` – Datenbankzugriffe (Drizzle). Schreibende Vorgänge in Transaktionen, betroffene Chargen mit `.for('update')` sperren; jede Bestandsänderung erzeugt eine `lagerbewegung`.
 - `apps/api/src/app.ts` – Routen mit Zod-Validierung. Fachliche Fehler als `FachlicherFehler` werfen.
+- `app.ts`, `services/`, `domain/` dürfen nichts aus Node.js importieren, weil sie auch in der Live-Demo im Browser laufen. Node-Code gehört in `server.ts` und `db/client.ts`.
 - Schemaänderungen: neue Datei `apps/api/migrations/000X_….sql` (vorhandene nie ändern) **und** `src/db/schema.ts` anpassen.
 - Frontend: Datenzugriff nur über Hooks in `apps/web/src/lib/queries.ts`, die den typsicheren Client `api` aus `lib/api.ts` nutzen. Buchungen immer über `useAktion()` ausführen.
 

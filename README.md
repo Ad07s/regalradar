@@ -46,7 +46,7 @@ Die Rechenwege (Meldebestand, FEFO, Absatzprognose, ABC-Analyse, Rohertrag) steh
 | Frontend | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS 4 |
 | Backend | Node.js, [Hono](https://hono.dev), Zod-Validierung, Drizzle ORM |
 | Datenbank | PostgreSQL – lokal ohne Installation über [PGlite](https://pglite.dev) |
-| Qualität | Vitest (95 Tests), Playwright (39 Tests im Browser, inklusive Barrierefreiheit mit axe), Biome, Knip, GitHub Actions |
+| Qualität | Vitest (95 Tests), Playwright (40 Tests im Browser, inklusive Barrierefreiheit mit axe), Biome, Knip, GitHub Actions |
 | Betrieb | Docker, Docker Compose |
 
 ```mermaid
@@ -69,6 +69,7 @@ Besonderheiten:
 - **Ende-zu-Ende-Typsicherheit:** Das Frontend importiert den Routentyp des Backends. Ändert sich eine API-Antwort, meldet der TypeScript-Compiler im Frontend einen Fehler ([ADR 0003](docs/decisions/0003-typsichere-api-mit-hono-rpc.md)).
 - **Fachlogik als reine Funktionen** in `apps/api/src/domain/` – ohne Datenbank testbar.
 - **Chargen statt einer Bestandszahl:** Jede Lieferung hat ihr eigenes MHD. Nur so funktionieren FEFO und der MHD-Monitor ([Datenmodell](docs/datenmodell.md)).
+- **Live-Demo ohne Server:** Backend und Datenbank können komplett im Browser laufen, mit demselben Code ([ADR 0005](docs/decisions/0005-live-demo-im-browser.md)).
 - **Sicher bei gleichzeitigen Buchungen:** Buchungen sperren die betroffenen Zeilen in der Datenbank. Tests gegen echtes PostgreSQL prüfen, dass nichts doppelt gebucht oder überverkauft wird.
 - **Umsätze bleiben, wie sie waren:** Jede Buchung hält ihren Preis fest. Spätere Preisänderungen verändern die Vergangenheit nicht.
 - **Realistische Testdaten:** Beim ersten Start werden 90 Tage Filialbetrieb simuliert – mit denselben Fachfunktionen wie in der App selbst.
@@ -88,7 +89,8 @@ Dann <http://localhost:5173> öffnen. Beim ersten Start legt das Backend die Dat
 |---|---|
 | `npm run dev` | Backend (Port 3000) und Frontend (Port 5173) im Entwicklungsmodus |
 | `npm test` | Unit- und Integrationstests |
-| `npm run build && npm run e2e` | Browsertests (braucht ein installiertes Google Chrome) |
+| `npm run build && npm run build:demo && npm run e2e` | Browsertests (braucht ein installiertes Google Chrome) |
+| `npm run build:demo` | Live-Demo ohne Server bauen (Ordner `apps/web/dist-demo`) |
 | `npm run lint`, `npm run typecheck`, `npm run knip` | Stil, Typen und toten Code prüfen |
 | `npm run seed` | Datenbank auf frische Testdaten zurücksetzen (Backend vorher stoppen) |
 | `npm run build && npm start` | Produktionsmodus: Backend liefert das gebaute Frontend auf Port 3000 mit aus |
@@ -121,7 +123,7 @@ regalradar/
 - [User Stories](docs/user-stories.md) – was die App können soll, inklusive Ausbaustufen
 - [Datenmodell](docs/datenmodell.md) – ER-Diagramm und Designentscheidungen
 - [Fachlogik](docs/fachlogik.md) – alle Formeln mit Beispielen
-- [Entscheidungen (ADRs)](docs/decisions/) – warum Hono, warum PGlite, warum Hono RPC, warum ein eigenes Diagramm
+- [Entscheidungen (ADRs)](docs/decisions/) – warum Hono, warum PGlite, warum Hono RPC, warum ein eigenes Diagramm, warum das Backend in der Demo im Browser läuft
 - [Projekt erklärt](docs/projekt-erklaert.md) – Rundgang durch den Code, Schritt für Schritt
 - [Arbeiten mit KI](docs/arbeiten-mit-ki.md) – wie das Projekt mit KI-Unterstützung entstanden ist
 

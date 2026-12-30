@@ -152,9 +152,10 @@ Das ist **Dependency Injection**. In Tests übergeben wir eine In-Memory-Datenba
 | `apps/web/src/lib/lib.test.ts` | Formatierung, Barcode, CSV | reine Funktionen |
 | `e2e/ablaeufe.spec.ts` | Arbeitsabläufe | klickt im echten Browser (Playwright) |
 | `e2e/handy.spec.ts` | Handyansicht | nichts darf über den Rand laufen |
+| `e2e/demo.spec.ts` | Live-Demo ohne Server | nur Dateien, Backend im Browser |
 | `e2e/barrierefreiheit.spec.ts` | Kontraste, Beschriftungen | axe, hell und dunkel |
 
-`npm test` führt die schnellen Tests aus, `npm run build && npm run e2e` die Browsertests. Die GitHub Action (`.github/workflows/ci.yml`) macht beides bei jedem Push und prüft dazu Typen, Stil und toten Code.
+`npm test` führt die schnellen Tests aus, `npm run build && npm run build:demo && npm run e2e` die Browsertests. Die GitHub Action (`.github/workflows/ci.yml`) macht beides bei jedem Push und prüft dazu Typen, Stil und toten Code.
 
 ---
 
